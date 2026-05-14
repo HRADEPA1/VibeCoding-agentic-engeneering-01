@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/researcher-patent-scan.schema.json",
+  "title": "researcher patent scan (Sprint 2 step 5)",
+  "description": "Per-candidate patent footprint and IP risk assessment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"const":"researcher"},
+    "sprint": {"const":2},
+    "step": {"const":5},
+    "produced_at": {"type":"string","format":"date-time"},
+    "schema_id": {"const":"researcher-patent-scan.v1"},
+    "call_count": {"type":"integer","minimum":0,"maximum":55},
+    "data": {
+      "type":"object",
+      "additionalProperties": false,
+      "required":["patent_findings"],
+      "properties":{
+        "patent_findings":{
+          "type":"array",
+          "items":{
+            "type":"object",
+            "additionalProperties":false,
+            "required":["candidate_id","patent_ids","ip_risk","queries_run","record_version"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "patent_ids":{
+                "type":"array",
+                "items":{"type":"string","pattern":"^(EP|US|WO|CN|JP|KR)[A-Z0-9-]+$"},
+                "uniqueItems": true
+              },
+              "ip_risk":{"enum":["high","medium","low","not_assessed"]},
+              "queries_run":{"type":"array","items":{"type":"string","maxLength":500}},
+              "evidence_urls":{"type":"array","items":{"type":"string","format":"uri"}},
+              "record_version":{"const": 3}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/_envelope.fragment.json",
+  "title": "Common inter-agent envelope (ADR-0007 §2.2)",
+  "type": "object",
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"type":"string","enum":["researcher","project-leader","architect","programmer","tester","developer","documenter"]},
+    "sprint": {"type":"integer","minimum":0,"maximum":4},
+    "step": {"type":"integer","minimum":1,"maximum":99},
+    "produced_at": {"type":"string","format":"date-time"},
+    "schema_id": {"type":"string","minLength":1},
+    "call_count": {"type":"integer","minimum":0,"maximum":55,"description":"Sprint 1 effective cap is 55."},
+    "data": {"type":"object"}
+  },
+  "additionalProperties": false
+}

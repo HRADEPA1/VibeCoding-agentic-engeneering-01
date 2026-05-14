@@ -18,9 +18,9 @@ data/
 !data/.gitkeep
 
 # Agent generated files
-agent/logs/
+# agent/logs/
 !agent/logs/.gitkeep
-agent/plans/
+# agent/plans/
 !agent/plans/.gitkeep
 
 # Claude Code logs (runtime, not source)

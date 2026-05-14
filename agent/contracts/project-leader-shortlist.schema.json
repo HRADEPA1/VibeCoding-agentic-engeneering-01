@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/project-leader-shortlist.schema.json",
+  "title": "project-leader shortlist (Sprint 2 step 7)",
+  "description": "Final shortlist + ranker scores + buy-vs-build verdicts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"const":"project-leader"},
+    "sprint": {"const":2},
+    "step": {"const":7},
+    "produced_at": {"type":"string","format":"date-time"},
+    "schema_id": {"const":"project-leader-shortlist.v1"},
+    "call_count": {"type":"integer","minimum":0,"maximum":55},
+    "data": {
+      "type":"object",
+      "additionalProperties": false,
+      "required":["shortlist","rubric_version","tie_breaks_applied","caution_tier","verdict_summary"],
+      "properties":{
+        "rubric_version":{"const":"ADR-0004"},
+        "shortlist":{
+          "type":"array",
+          "minItems":1,
+          "maxItems":25,
+          "items":{
+            "type":"object",
+            "additionalProperties": false,
+            "required":["candidate_id","main_score","subscores","bbp_score","bbp_verdict","provisional"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "main_score":{"type":"number","minimum":0,"maximum":1.02},
+              "subscores":{
+                "type":"object",
+                "additionalProperties":false,
+                "required":["deployment","dynamism","partner","reproducibility","benchmark","recency"],
+                "properties":{
+                  "deployment":{"type":"number","minimum":0,"maximum":10},
+                  "dynamism":{"type":"number","minimum":0,"maximum":10},
+                  "partner":{"type":"number","minimum":0,"maximum":10},
+                  "reproducibility":{"type":"number","minimum":0,"maximum":10},
+                  "benchmark":{"type":"number","minimum":0,"maximum":10},
+                  "recency":{"type":"number","minimum":0,"maximum":10}
+                }
+              },
+              "bbp_score":{"type":"number","minimum":0,"maximum":10},
+              "bbp_verdict":{"enum":["BUY","PARTNER","BUILD"]},
+              "bbp_subscores":{
+                "type":"object",
+                "additionalProperties":false,
+                "properties":{
+                  "capex":{"type":"number","minimum":0,"maximum":10},
+                  "opex":{"type":"number","minimum":0,"maximum":10},
+                  "ttv":{"type":"number","minimum":0,"maximum":10},
+                  "strategic_fit":{"type":"number","minimum":0,"maximum":10},
+                  "switching_cost":{"type":"number","minimum":0,"maximum":10}
+                }
+              },
+              "provisional":{"type":"boolean"}
+            }
+          }
+        },
+        "tie_breaks_applied":{
+          "type":"array",
+          "items":{
+            "type":"object",
+            "additionalProperties":false,
+            "required":["candidate_a","candidate_b","tie_break_reason","winner"],
+            "properties":{
+              "candidate_a":{"type":"string","format":"uuid"},
+              "candidate_b":{"type":"string","format":"uuid"},
+              "tie_break_reason":{"const":"OA license +0.02"},
+              "winner":{"type":"string","format":"uuid"}
+            }
+          }
+        },
+        "caution_tier":{
+          "type":"array",
+          "description":"Single-source R1 candidates; eligible after Sprint 3 re-verification.",
+          "items":{"type":"string","format":"uuid"}
+        },
+        "verdict_summary":{
+          "type":"object",
+          "additionalProperties":false,
+          "required":["BUY","PARTNER","BUILD"],
+          "properties":{
+            "BUY":{"type":"integer","minimum":0},
+            "PARTNER":{"type":"integer","minimum":0},
+            "BUILD":{"type":"integer","minimum":0}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/candidate-record.v1.1.schema.json",
+  "title": "CandidateRecord v1.1",
+  "description": "Single survey candidate. Authored under ADR-0002. Scope per Sprint 0: ASSEMBLY ONLY.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "name", "vendor_or_authors", "year", "vertical", "formalism",
+    "strict_ontology", "schema_data_separation", "deployment_tier",
+    "evidence_class", "state_source", "event_model_present",
+    "rescheduling_latency_band", "industrial_partner", "dataset", "license",
+    "licensing_model", "indicative_price_band", "ttv_weeks", "switching_cost",
+    "ip_risk", "patent_ids", "retraction_check", "correction_status",
+    "journal_quality", "url_primary", "url_archived", "local_snapshot_sha256",
+    "provisional", "record_version", "created_at", "updated_at",
+    "created_by_agent", "dedup_key", "evidence_quotes"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUIDv4 primary key."
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "vendor_or_authors": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "year": { "type": "integer", "minimum": 1990, "maximum": 2026 },
+    "vertical": {
+      "type": "string",
+      "description": "Must contain 'assembly' per Sprint 0 scope ruling.",
+      "pattern": ".*assembly.*"
+    },
+    "formalism": {
+      "type": "string",
+      "enum": ["CP/OR", "PDDL/HTN", "MAS", "hybrid_neuro_symbolic", "other"]
+    },
+    "strict_ontology": { "type": "boolean" },
+    "schema_data_separation": { "type": "boolean" },
+    "deployment_tier": { "type": "string", "enum": ["S1", "S2", "S3"] },
+    "evidence_class": { "type": "string", "enum": ["R1", "R2", "R3", "R4", "R5"] },
+    "state_source": {
+      "type": "string",
+      "enum": ["OPC-UA", "MQTT/IoT", "MES_API", "ERP_API", "simulation", "manual", "not_reported"]
+    },
+    "event_model_present": { "type": "boolean" },
+    "rescheduling_latency_band": {
+      "type": "string",
+      "enum": ["<1min", "1-10min", "10-60min", ">60min", "not_reported"]
+    },
+    "industrial_partner": { "type": ["string", "null"], "maxLength": 200 },
+    "dataset": { "type": ["string", "null"], "maxLength": 200 },
+    "license": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "licensing_model": {
+      "type": "string",
+      "enum": ["OSS-permissive", "OSS-copyleft", "commercial-perpetual", "commercial-subscription", "dual", "unknown"]
+    },
+    "indicative_price_band": {
+      "type": "string",
+      "enum": ["free", "<10k€", "10-100k€", "100k-1M€", ">1M€", "unknown"]
+    },
+    "ttv_weeks": { "type": ["number", "null"], "minimum": 0 },
+    "switching_cost": { "type": "string", "enum": ["low", "medium", "high"] },
+    "ip_risk": { "type": "string", "enum": ["high", "medium", "low", "not_assessed"] },
+    "patent_ids": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^(EP|US|WO|CN|JP|KR)[A-Z0-9-]+$" },
+      "uniqueItems": true
+    },
+    "retraction_check": {
+      "type": "string",
+      "enum": ["clean", "retracted", "corrected", "not_checked"]
+    },
+    "correction_status": { "type": ["string", "null"], "maxLength": 500 },
+    "journal_quality": {
+      "type": "string",
+      "enum": ["top-tier", "mid-tier", "workshop", "arxiv-only", "vendor-blog", "unknown"]
+    },
+    "url_primary": { "type": "string", "format": "uri" },
+    "url_archived": { "type": ["string", "null"], "format": "uri" },
+    "local_snapshot_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "provisional": { "type": "boolean" },
+    "record_version": { "type": "integer", "minimum": 1, "maximum": 4 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "created_by_agent": {
+      "type": "string",
+      "enum": ["researcher", "project-leader", "architect", "programmer", "tester", "developer", "documenter"]
+    },
+    "dedup_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[a-z0-9 ]+\\|[a-z0-9 ]+\\|(\\d{4}|na)$"
+    },
+    "evidence_quotes": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 5,
+      "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+    },
+    "notes": { "type": "string", "maxLength": 2000 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "deployment_tier": { "const": "S2" } } },
+      "then": { "properties": { "schema_data_separation": { "const": true } } }
+    },
+    {
+      "if": { "properties": { "deployment_tier": { "const": "S3" } } },
+      "then": {
+        "properties": {
+          "schema_data_separation": { "const": true },
+          "state_source": { "enum": ["OPC-UA", "MQTT/IoT", "MES_API", "ERP_API"] }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1347 @@
+agent_team session  2026-05-14 20:56:10
+════════════════════════════════════════════════════════════════════════
+
+[2026-05-14 20:56:10] USER [task]
+────────────────────────────────────────────────────────────
+CHeck if exist any solution, sover for dynamic planning, scheduling focused on industry? The description of the machines, tolls, robots, locations, product, components, operation, relation nedd to be defined like ontology. Check the papers and if any apllication, real use case exist? Rnank the thesis from real applicable to hypothetical.
+────────────────────────────────────────────────────────────
+  tokens: [plan:generate] in=6 | out=4,094 | cache_write=22,359 | $0.2426 | 60788ms
+
+[2026-05-14 20:57:15] AGENT [plan]
+────────────────────────────────────────────────────────────
+# Sprint Backlog: Ontology-Driven Dynamic Planning & Scheduling — Industry Solver Survey
+
+**Goal:** Produce a ranked, evidence-backed survey of existing solvers/frameworks for dynamic planning and scheduling in manufacturing/industry where the domain (machines, tools, robots, locations, products, components, operations, relations) is represented as an ontology — distinguishing real, deployed applications from purely hypothetical/academic proposals.
+**Estimated sprints:** 3
+**Date:** 2026-05-14
+
+## Questions & Clarifications
+- **Industry scope:** Discrete manufacturing only, or also process industry (chemical, pharma), logistics/warehouse robotics, and construction? *Assumption: discrete manufacturing + robotic cells, with logistics as adjacent.*
+- **"Solver" definition:** Should the survey cover (a) constraint/OR solvers (CP-SAT, OPTAPLANNER, OR-Tools) wrapped by an ontology layer, (b) AI planners (PDDL/HTN) consuming ontologies, (c) MAS/agent-based schedulers, or (d) all of the above? *Assumption: all of the above, tagged by category.*
+- **Ontology formalism:** OWL/RDF only, or also include SysML, AutomationML, IEC 62264/B2MML, ISA-95, OntoCAPE, MASON, ADACOR? *Assumption: include all major manufacturing ontologies.*
+- **"Dynamic" interpretation:** Reactive rescheduling on disturbances, online/rolling-horizon, or both? *Assumption: both, but flagged separately.*
+- **Output format:** Markdown report only, or also a structured CSV/SQLite table of candidates for later re-use? *Assumption: both — markdown report + `data/research.db` entries.*
+- **Time horizon for sources:** Restrict to last 10 years (2015–2026)? *Assumption: yes, with seminal pre-2015 work cited only when foundational.*
+- **Ranking criteria — confirm weighting:** Deployment evidence (40%), reproducibility/open-source artefacts (20%), industrial partner named (20%), benchmark/quantitative results (10%), recency (10%). *Assumption: yes unless user overrides.*
+
+## Assumptions
+- The user wants a decision-support artefact, not a prototype implementation.
+- The agent team has access to Brave Search, WebFetch, and the `research-mcp` server (arXiv + storage in `data/research.db`).
+- "Thesis" in the prompt is interpreted as "candidate solution/paper," not a single PhD thesis.
+- Closed-source commercial tools (Siemens Opcenter, SAP DM, Flexsim, Dassault DELMIA) will be included as "real-applicable" entries even when academic detail is limited, using vendor whitepapers and case studies.
+- Ranking will be 5-tier: **R1 Production-deployed → R2 Pilot/industrial trial → R3 Lab prototype with real data → R4 Simulation-only → R5 Conceptual/hypothetical**.
+- Output language: English; diagrams in Mermaid per CLAUDE.md.
+
+---
+
+## Sprint 1 — Scope, taxonomy, and search strategy
+
+**Goal:** Lock the survey scope, define the ranking rubric, and produce a search plan that won't drown in noise. Deliver an initial candidate long-list (≥30 entries) with raw metadata.
+
+1. **project-leader** — Confirm scope answers above (if user replies) and freeze the ranking rubric (R1–R5) + weighting. Emit a one-page `survey-charter.md` to `agent/adr/`. → _Expected output: JSON `{scope, rubric, weights, exclusion_criteria}` + charter file path._
+2. **architect** — Define the ontology-axes taxonomy (formalism × planning paradigm × industry vertical × dynamism level) and the candidate-record schema (fields: id, title, year, venue, authors, formalism, solver_type, industry, deployment_tier, artefact_url, evidence_snippets). Produce a Mermaid `graph TD` of the taxonomy. → _Expected output: JSON schema + Mermaid diagram, written to `agent/adr/ADR-001-survey-taxonomy.md`._
+3. **researcher** — Execute parallel searches (Brave + arXiv via `research-mcp`, `compact=true`) using seeded query bundles: ["ontology-based scheduling manufacturing", "OWL job-shop dynamic rescheduling", "MASON ADACOR PROSA industry case", "PDDL ontology manufacturing deployment", "AutomationML scheduling solver", "ISA-95 ontology MES"]. Cap 5 results per query. Persist all hits to `data/research.db` table `findings` with a `survey_id` tag. → _Expected output: JSON `{total_hits, deduped_count, db_rows_written}`._
+
+**Definition of Done:**
+- `survey-charter.md` and `ADR-001-survey-taxonomy.md` committed on a feature branch.
+- ≥30 deduplicated candidate records in `data/research.db` with consistent schema.
+- Ranking rubric reviewed and signed off (project-leader).
+
+---
+
+## Sprint 2 — Deep evidence extraction and tier classification
+
+**Goal:** Convert the long-list into a scored short-list of ~15 entries, each with extracted evidence for its tier placement.
+
+1. **researcher** — For each long-list entry, fetch full text/abstract (WebFetch + `summarize_paper`) and extract: (a) ontology formalism used, (b) solver/algorithm, (c) named industrial partner, (d) dataset/benchmark, (e) deployment evidence quote with URL. Cap at 5 papers per batch, run 3 batches in parallel. → _Expected output: JSON array of enriched records, one row per candidate, written back to `findings`._
+2. **researcher** — Targeted vendor scan: pull case studies/whitepapers for DELMIA, Siemens Opcenter APS, SAP Digital Manufacturing, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner industrial users, Google OR-Tools manufacturing deployments. Flag which expose an ontology/semantic layer vs proprietary data model. → _Expected output: JSON list of 5–10 commercial entries with deployment evidence._
+3. **project-leader** — Apply the R1–R5 rubric against each enriched record; compute weighted score; produce the ranked short-list (≥15). Identify gaps where evidence is too thin and request one more research pass if needed. → _Expected output: JSON `{ranked_list, score_breakdown, evidence_gaps}`._
+
+**Definition of Done:**
+- Every short-listed entry has ≥1 verifiable evidence URL and a tier (R1–R5) with justification text.
+- Vendor/commercial coverage represented (not academia-only).
+- Ranked list reviewed; no entry placed in R1/R2 without a named deployment site or production reference.
+
+---
+
+## Sprint 3 — Synthesis, ranked report, and gap analysis
+
+**Goal:** Ship the final deliverable: a ranked Markdown report the user can act on, plus a machine-readable export.
+
+1. **architect** — Draft the comparative analysis: cluster the ranked entries by paradigm (CP/OR + ontology, PDDL/HTN + ontology, MAS + ontology, hybrid neuro-symbolic), draw a Mermaid `graph TB` comparing capability coverage (dynamism, scalability, ontology depth, deployment maturity). → _Expected output: analysis section in Markdown + 2 Mermaid diagrams._
+2. **documenter** — Assemble `reports/2026-05-14-ontology-dynamic-scheduling-survey.md` with: executive summary, taxonomy diagram, ranked table (R1→R5), per-entry one-pagers for top 10, gap analysis ("where ontology meets dynamic scheduling in real factories — and where it doesn't yet"), and recommendations for next research/build steps. Export the ranked table as `reports/ranked-candidates.csv`. → _Expected output: report path + CSV path._
+3. **project-leader** — Final review: verify each R1/R2 claim against its evidence URL, sanity-check the recommendations are commercially defensible, and write a 1-paragraph "go/no-go" steer on whether ontology-driven dynamic scheduling is mature enough to pilot in 2026. → _Expected output: JSON `{review_status, blocking_issues, go_no_go_paragraph}` appended to the report._
+
+**Definition of Done:**
+- Markdown report + CSV exist and are linked from `agent/README.md` index.
+- Top-10 entries each have a one-pager with: problem framing, ontology, solver, deployment tier, citation, link.
+- Gap analysis names ≥3 specific unsolved problems suitable for follow-up work.
+- Go/no-go paragraph is unambiguous and references at least 2 R1/R2 entries.
+
+---
+
+## Risks & Dependencies
+
+- **Evidence asymmetry:** Commercial tools rarely publish ontology internals; academic tools rarely report deployments. Mitigation: explicit "evidence type" column (peer-reviewed / vendor whitepaper / press release / GitHub artefact) so reader can weight accordingly.
+- **Terminology drift:** "Ontology" is used loosely (sometimes meaning ER-schema or class hierarchy). Mitigation: in Sprint 1, define a strictness filter (must reference OWL/RDF/SysML/AutomationML/ISA-95 or equivalent formal semantics) and tag entries as `strict_ontology=true|false`.
+- **Paywall on key journals** (IEEE TII, CIRP Annals, Computers in Industry). Mitigation: use arXiv preprints, author homepages, and ResearchGate as fallbacks; flag entries where only abstract was available.
+- **Dynamic ≠ real-time:** Some papers claim "dynamic" but only do offline rescheduling. Mitigation: require an explicit disturbance/event model to qualify as R1/R2 in the "dynamic" tier.
+- **Brave/arXiv rate limits** could slow Sprint 2. Mitigation: batch in 3s with `compact=true`; cache hits in `findings` table.
+- **Scope creep into adjacent domains** (supply-chain optimisation, smart-grid scheduling). Mitigation: charter explicitly excludes these unless flagged in Sprint 1 clarifications.
+
+## Backlog (future sprints)
+
+- **Sprint 4 — Reference implementation spike:** Pick the top R1/R2 candidate with available artefact, reproduce its scheduling example on a 5-machine job-shop, measure rescheduling latency. (programmer + tester)
+- **Sprint 5 — Ontology gap map:** For the unsolved problems identified in Sprint 3, draft an ADR proposing a minimum viable manufacturing ontology that bridges ISA-95 + AutomationML + a PDDL action model. (architect)
+- **Sprint 6 — Vendor briefing pack:** Convert the survey into a stakeholder-facing slide deck with deployment case studies, costs, and integration risk per top-5 solution. (project-leader + documenter)
+- **Continuous:** Monthly `/research` refresh appended to `data/research.db` to catch new arXiv preprints; trigger a re-rank if any new R1/R2 entry appears.
+────────────────────────────────────────────────────────────
+
+[2026-05-14 20:57:15] USER → project-leader
+────────────────────────────────────────────────────────────
+Review the following implementation plan from your specialist perspective.
+Identify gaps, risks, missing steps, or improvements relevant to your role.
+Return only your findings as structured Markdown — do not rewrite the full plan.
+
+Plan:
+# Sprint Backlog: Ontology-Driven Dynamic Planning & Scheduling — Industry Solver Survey
+
+**Goal:** Produce a ranked, evidence-backed survey of existing solvers/frameworks for dynamic planning and scheduling in manufacturing/industry where the domain (machines, tools, robots, locations, products, components, operations, relations) is represented as an ontology — distinguishing real, deployed applications from purely hypothetical/academic proposals.
+**Estimated sprints:** 3
+**Date:** 2026-05-14
+
+## Questions & Clarifications
+- **Industry scope:** Discrete manufacturing only, or also process industry (chemical, pharma), logistics/warehouse robotics, and construction? *Assumption: discrete manufacturing + robotic cells, with logistics as adjacent.*
+- **"Solver" definition:** Should the survey cover (a) constraint/OR solvers (CP-SAT, OPTAPLANNER, OR-Tools) wrapped by an ontology layer, (b) AI planners (PDDL/HTN) consuming ontologies, (c) MAS/agent-based schedulers, or (d) all of the above? *Assumption: all of the above, tagged by category.*
+- **Ontology formalism:** OWL/RDF only, or also include SysML, AutomationML, IEC 62264/B2MML, ISA-95, OntoCAPE, MASON, ADACOR? *Assumption: include all major manufacturing ontologies.*
+- **"Dynamic" interpretation:** Reactive rescheduling on disturbances, online/rolling-horizon, or both? *Assumption: both, but flagged separately.*
+- **Output format:** Markdown report only, or also a structured CSV/SQLite table of candidates for later re-use? *Assumption: both — markdown report + `data/research.db` entries.*
+- **Time horizon for sources:** Restrict to last 10 years (2015–2026)? *Assumption: yes, with seminal pre-2015 work cited only when foundational.*
+- **Ranking criteria — confirm weighting:** Deployment evidence (40%), reproducibility/open-source artefacts (20%), industrial partner named (20%), benchmark/quantitative results (10%), recency (10%). *Assumption: yes unless user overrides.*
+
+## Assumptions
+- The user wants a decision-support artefact, not a prototype implementation.
+- The agent team has access to Brave Search, WebFetch, and the `research-mcp` server (arXiv + storage in `data/research.db`).
+- "Thesis" in the prompt is interpreted as "candidate solution/paper," not a single PhD thesis.
+- Closed-source commercial tools (Siemens Opcenter, SAP DM, Flexsim, Dassault DELMIA) will be included as "real-applicable" entries even when academic detail is limited, using vendor whitepapers and case studies.
+- Ranking will be 5-tier: **R1 Production-deployed → R2 Pilot/industrial trial → R3 Lab prototype with real data → R4 Simulation-only → R5 Conceptual/hypothetical**.
+- Output language: English; diagrams in Mermaid per CLAUDE.md.
+
+---
+
+## Sprint 1 — Scope, taxonomy, and search strategy
+
+**Goal:** Lock the survey scope, define the ranking rubric, and produce a search plan that won't drown in noise. Deliver an initial candidate long-list (≥30 entries) with raw metadata.
+
+1. **project-leader** — Confirm scope answers above (if user replies) and freeze the ranking rubric (R1–R5) + weighting. Emit a one-page `survey-charter.md` to `agent/adr/`. → _Expected output: JSON `{scope, rubric, weights, exclusion_criteria}` + charter file path._
+2. **architect** — Define the ontology-axes taxonomy (formalism × planning paradigm × industry vertical × dynamism level) and the candidate-record schema (fields: id, title, year, venue, authors, formalism, solver_type, industry, deployment_tier, artefact_url, evidence_snippets). Produce a Mermaid `graph TD` of the taxonomy. → _Expected output: JSON schema + Mermaid diagram, written to `agent/adr/ADR-001-survey-taxonomy.md`._
+3. **researcher** — Execute parallel searches (Brave + arXiv via `research-mcp`, `compact=true`) using seeded query bundles: ["ontology-based scheduling manufacturing", "OWL job-shop dynamic rescheduling", "MASON ADACOR PROSA industry case", "PDDL ontology manufacturing deployment", "AutomationML scheduling solver", "ISA-95 ontology MES"]. Cap 5 results per query. Persist all hits to `data/research.db` table `findings` with a `survey_id` tag. → _Expected output: JSON `{total_hits, deduped_count, db_rows_written}`._
+
+**Definition of Done:**
+- `survey-charter.md` and `ADR-001-survey-taxonomy.md` committed on a feature branch.
+- ≥30 deduplicated candidate records in `data/research.db` with consistent schema.
+- Ranking rubric reviewed and signed off (project-leader).
+
+---
+
+## Sprint 2 — Deep evidence extraction and tier classification
+
+**Goal:** Convert the long-list into a scored short-list of ~15 entries, each with extracted evidence for its tier placement.
+
+1. **researcher** — For each long-list entry, fetch full text/abstract (WebFetch + `summarize_paper`) and extract: (a) ontology formalism used, (b) solver/algorithm, (c) named industrial partner, (d) dataset/benchmark, (e) deployment evidence quote with URL. Cap at 5 papers per batch, run 3 batches in parallel. → _Expected output: JSON array of enriched records, one row per candidate, written back to `findings`._
+2. **researcher** — Targeted vendor scan: pull case studies/whitepapers for DELMIA, Siemens Opcenter APS, SAP Digital Manufacturing, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner industrial users, Google OR-Tools manufacturing deployments. Flag which expose an ontology/semantic layer vs proprietary data model. → _Expected output: JSON list of 5–10 commercial entries with deployment evidence._
+3. **project-leader** — Apply the R1–R5 rubric against each enriched record; compute weighted score; produce the ranked short-list (≥15). Identify gaps where evidence is too thin and request one more research pass if needed. → _Expected output: JSON `{ranked_list, score_breakdown, evidence_gaps}`._
+
+**Definition of Done:**
+- Every short-listed entry has ≥1 verifiable evidence URL and a tier (R1–R5) with justification text.
+- Vendor/commercial coverage represented (not academia-only).
+- Ranked list reviewed; no entry placed in R1/R2 without a named deployment site or production reference.
+
+---
+
+## Sprint 3 — Synthesis, ranked report, and gap analysis
+
+**Goal:** Ship the final deliverable: a ranked Markdown report the user can act on, plus a machine-readable export.
+
+1. **architect** — Draft the comparative analysis: cluster the ranked entries by paradigm (CP/OR + ontology, PDDL/HTN + ontology, MAS + ontology, hybrid neuro-symbolic), draw a Mermaid `graph TB` comparing capability coverage (dynamism, scalability, ontology depth, deployment maturity). → _Expected output: analysis section in Markdown + 2 Mermaid diagrams._
+2. **documenter** — Assemble `reports/2026-05-14-ontology-dynamic-scheduling-survey.md` with: executive summary, taxonomy diagram, ranked table (R1→R5), per-entry one-pagers for top 10, gap analysis ("where ontology meets dynamic scheduling in real factories — and where it doesn't yet"), and recommendations for next research/build steps. Export the ranked table as `reports/ranked-candidates.csv`. → _Expected output: report path + CSV path._
+3. **project-leader** — Final review: verify each R1/R2 claim against its evidence URL, sanity-check the recommendations are commercially defensible, and write a 1-paragraph "go/no-go" steer on whether ontology-driven dynamic scheduling is mature enough to pilot in 2026. → _Expected output: JSON `{review_status, blocking_issues, go_no_go_paragraph}` appended to the report._
+
+**Definition of Done:**
+- Markdown report + CSV exist and are linked from `agent/README.md` index.
+- Top-10 entries each have a one-pager with: problem framing, ontology, solver, deployment tier, citation, link.
+- Gap analysis names ≥3 specific unsolved problems suitable for follow-up work.
+- Go/no-go paragraph is unambiguous and references at least 2 R1/R2 entries.
+
+---
+
+## Risks & Dependencies
+
+- **Evidence asymmetry:** Commercial tools rarely publish ontology internals; academic tools rarely report deployments. Mitigation: explicit "evidence type" column (peer-reviewed / vendor whitepaper / press release / GitHub artefact) so reader can weight accordingly.
+- **Terminology drift:** "Ontology" is used loosely (sometimes meaning ER-schema or class hierarchy). Mitigation: in Sprint 1, define a strictness filter (must reference OWL/RDF/SysML/AutomationML/ISA-95 or equivalent formal semantics) and tag entries as `strict_ontology=true|false`.
+- **Paywall on key journals** (IEEE TII, CIRP Annals, Computers in Industry). Mitigation: use arXiv preprints, author homepages, and ResearchGate as fallbacks; flag entries where only abstract was available.
+- **Dynamic ≠ real-time:** Some papers claim "dynamic" but only do offline rescheduling. Mitigation: require an explicit disturbance/event model to qualify as R1/R2 in the "dynamic" tier.
+- **Brave/arXiv rate limits** could slow Sprint 2. Mitigation: batch in 3s with `compact=true`; cache hits in `findings` table.
+- **Scope creep into adjacent domains** (supply-chain optimisation, smart-grid scheduling). Mitigation: charter explicitly excludes these unless flagged in Sprint 1 clarifications.
+
+## Backlog (future sprints)
+
+- **Sprint 4 — Reference implementation spike:** Pick the top R1/R2 candidate with available artefact, reproduce its scheduling example on a 5-machine job-shop, measure rescheduling latency. (programmer + tester)
+- **Sprint 5 — Ontology gap map:** For the unsolved problems identified in Sprint 3, draft an ADR proposing a minimum viable manufacturing ontology that bridges ISA-95 + AutomationML + a PDDL action model. (architect)
+- **Sprint 6 — Vendor briefing pack:** Convert the survey into a stakeholder-facing slide deck with deployment case studies, costs, and integration risk per top-5 solution. (project-leader + documenter)
+- **Continuous:** Monthly `/research` refresh appended to `data/research.db` to catch new arXiv preprints; trigger a re-rank if any new R1/R2 entry appears.
+────────────────────────────────────────────────────────────
+
+[2026-05-14 20:57:15] USER → researcher
+────────────────────────────────────────────────────────────
+Review the following implementation plan from your specialist perspective.
+Identify gaps, risks, missing steps, or improvements relevant to your role.
+Return only your findings as structured Markdown — do not rewrite the full plan.
+
+Plan:
+# Sprint Backlog: Ontology-Driven Dynamic Planning & Scheduling — Industry Solver Survey
+
+**Goal:** Produce a ranked, evidence-backed survey of existing solvers/frameworks for dynamic planning and scheduling in manufacturing/industry where the domain (machines, tools, robots, locations, products, components, operations, relations) is represented as an ontology — distinguishing real, deployed applications from purely hypothetical/academic proposals.
+**Estimated sprints:** 3
+**Date:** 2026-05-14
+
+## Questions & Clarifications
+- **Industry scope:** Discrete manufacturing only, or also process industry (chemical, pharma), logistics/warehouse robotics, and construction? *Assumption: discrete manufacturing + robotic cells, with logistics as adjacent.*
+- **"Solver" definition:** Should the survey cover (a) constraint/OR solvers (CP-SAT, OPTAPLANNER, OR-Tools) wrapped by an ontology layer, (b) AI planners (PDDL/HTN) consuming ontologies, (c) MAS/agent-based schedulers, or (d) all of the above? *Assumption: all of the above, tagged by category.*
+- **Ontology formalism:** OWL/RDF only, or also include SysML, AutomationML, IEC 62264/B2MML, ISA-95, OntoCAPE, MASON, ADACOR? *Assumption: include all major manufacturing ontologies.*
+- **"Dynamic" interpretation:** Reactive rescheduling on disturbances, online/rolling-horizon, or both? *Assumption: both, but flagged separately.*
+- **Output format:** Markdown report only, or also a structured CSV/SQLite table of candidates for later re-use? *Assumption: both — markdown report + `data/research.db` entries.*
+- **Time horizon for sources:** Restrict to last 10 years (2015–2026)? *Assumption: yes, with seminal pre-2015 work cited only when foundational.*
+- **Ranking criteria — confirm weighting:** Deployment evidence (40%), reproducibility/open-source artefacts (20%), industrial partner named (20%), benchmark/quantitative results (10%), recency (10%). *Assumption: yes unless user overrides.*
+
+## Assumptions
+- The user wants a decision-support artefact, not a prototype implementation.
+- The agent team has access to Brave Search, WebFetch, and the `research-mcp` server (arXiv + storage in `data/research.db`).
+- "Thesis" in the prompt is interpreted as "candidate solution/paper," not a single PhD thesis.
+- Closed-source commercial tools (Siemens Opcenter, SAP DM, Flexsim, Dassault DELMIA) will be included as "real-applicable" entries even when academic detail is limited, using vendor whitepapers and case studies.
+- Ranking will be 5-tier: **R1 Production-deployed → R2 Pilot/industrial trial → R3 Lab prototype with real data → R4 Simulation-only → R5 Conceptual/hypothetical**.
+- Output language: English; diagrams in Mermaid per CLAUDE.md.
+
+---
+
+## Sprint 1 — Scope, taxonomy, and search strategy
+
+**Goal:** Lock the survey scope, define the ranking rubric, and produce a search plan that won't drown in noise. Deliver an initial candidate long-list (≥30 entries) with raw metadata.
+
+1. **project-leader** — Confirm scope answers above (if user replies) and freeze the ranking rubric (R1–R5) + weighting. Emit a one-page `survey-charter.md` to `agent/adr/`. → _Expected output: JSON `{scope, rubric, weights, exclusion_criteria}` + charter file path._
+2. **architect** — Define the ontology-axes taxonomy (formalism × planning paradigm × industry vertical × dynamism level) and the candidate-record schema (fields: id, title, year, venue, authors, formalism, solver_type, industry, deployment_tier, artefact_url, evidence_snippets). Produce a Mermaid `graph TD` of the taxonomy. → _Expected output: JSON schema + Mermaid diagram, written to `agent/adr/ADR-001-survey-taxonomy.md`._
+3. **researcher** — Execute parallel searches (Brave + arXiv via `research-mcp`, `compact=true`) using seeded query bundles: ["ontology-based scheduling manufacturing", "OWL job-shop dynamic rescheduling", "MASON ADACOR PROSA industry case", "PDDL ontology manufacturing deployment", "AutomationML scheduling solver", "ISA-95 ontology MES"]. Cap 5 results per query. Persist all hits to `data/research.db` table `findings` with a `survey_id` tag. → _Expected output: JSON `{total_hits, deduped_count, db_rows_written}`._
+
+**Definition of Done:**
+- `survey-charter.md` and `ADR-001-survey-taxonomy.md` committed on a feature branch.
+- ≥30 deduplicated candidate records in `data/research.db` with consistent schema.
+- Ranking rubric reviewed and signed off (project-leader).
+
+---
+
+## Sprint 2 — Deep evidence extraction and tier classification
+
+**Goal:** Convert the long-list into a scored short-list of ~15 entries, each with extracted evidence for its tier placement.
+
+1. **researcher** — For each long-list entry, fetch full text/abstract (WebFetch + `summarize_paper`) and extract: (a) ontology formalism used, (b) solver/algorithm, (c) named industrial partner, (d) dataset/benchmark, (e) deployment evidence quote with URL. Cap at 5 papers per batch, run 3 batches in parallel. → _Expected output: JSON array of enriched records, one row per candidate, written back to `findings`._
+2. **researcher** — Targeted vendor scan: pull case studies/whitepapers for DELMIA, Siemens Opcenter APS, SAP Digital Manufacturing, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner industrial users, Google OR-Tools manufacturing deployments. Flag which expose an ontology/semantic layer vs proprietary data model. → _Expected output: JSON list of 5–10 commercial entries with deployment evidence._
+3. **project-leader** — Apply the R1–R5 rubric against each enriched record; compute weighted score; produce the ranked short-list (≥15). Identify gaps where evidence is too thin and request one more research pass if needed. → _Expected output: JSON `{ranked_list, score_breakdown, evidence_gaps}`._
+
+**Definition of Done:**
+- Every short-listed entry has ≥1 verifiable evidence URL and a tier (R1–R5) with justification text.
+- Vendor/commercial coverage represented (not academia-only).
+- Ranked list reviewed; no entry placed in R1/R2 without a named deployment site or production reference.
+
+---
+
+## Sprint 3 — Synthesis, ranked report, and gap analysis
+
+**Goal:** Ship the final deliverable: a ranked Markdown report the user can act on, plus a machine-readable export.
+
+1. **architect** — Draft the comparative analysis: cluster the ranked entries by paradigm (CP/OR + ontology, PDDL/HTN + ontology, MAS + ontology, hybrid neuro-symbolic), draw a Mermaid `graph TB` comparing capability coverage (dynamism, scalability, ontology depth, deployment maturity). → _Expected output: analysis section in Markdown + 2 Mermaid diagrams._
+2. **documenter** — Assemble `reports/2026-05-14-ontology-dynamic-scheduling-survey.md` with: executive summary, taxonomy diagram, ranked table (R1→R5), per-entry one-pagers for top 10, gap analysis ("where ontology meets dynamic scheduling in real factories — and where it doesn't yet"), and recommendations for next research/build steps. Export the ranked table as `reports/ranked-candidates.csv`. → _Expected output: report path + CSV path._
+3. **project-leader** — Final review: verify each R1/R2 claim against its evidence URL, sanity-check the recommendations are commercially defensible, and write a 1-paragraph "go/no-go" steer on whether ontology-driven dynamic scheduling is mature enough to pilot in 2026. → _Expected output: JSON `{review_status, blocking_issues, go_no_go_paragraph}` appended to the report._
+
+**Definition of Done:**
+- Markdown report + CSV exist and are linked from `agent/README.md` index.
+- Top-10 entries each have a one-pager with: problem framing, ontology, solver, deployment tier, citation, link.
+- Gap analysis names ≥3 specific unsolved problems suitable for follow-up work.
+- Go/no-go paragraph is unambiguous and references at least 2 R1/R2 entries.
+
+---
+
+## Risks & Dependencies
+
+- **Evidence asymmetry:** Commercial tools rarely publish ontology internals; academic tools rarely report deployments. Mitigation: explicit "evidence type" column (peer-reviewed / vendor whitepaper / press release / GitHub artefact) so reader can weight accordingly.
+- **Terminology drift:** "Ontology" is used loosely (sometimes meaning ER-schema or class hierarchy). Mitigation: in Sprint 1, define a strictness filter (must reference OWL/RDF/SysML/AutomationML/ISA-95 or equivalent formal semantics) and tag entries as `strict_ontology=true|false`.
+- **Paywall on key journals** (IEEE TII, CIRP Annals, Computers in Industry). Mitigation: use arXiv preprints, author homepages, and ResearchGate as fallbacks; flag entries where only abstract was available.
+- **Dynamic ≠ real-time:** Some papers claim "dynamic" but only do offline rescheduling. Mitigation: require an explicit disturbance/event model to qualify as R1/R2 in the "dynamic" tier.
+- **Brave/arXiv rate limits** could slow Sprint 2. Mitigation: batch in 3s with `compact=true`; cache hits in `findings` table.
+- **Scope creep into adjacent domains** (supply-chain optimisation, smart-grid scheduling). Mitigation: charter explicitly excludes these unless flagged in Sprint 1 clarifications.
+
+## Backlog (future sprints)
+
+- **Sprint 4 — Reference implementation spike:** Pick the top R1/R2 candidate with available artefact, reproduce its scheduling example on a 5-machine job-shop, measure rescheduling latency. (programmer + tester)
+- **Sprint 5 — Ontology gap map:** For the unsolved problems identified in Sprint 3, draft an ADR proposing a minimum viable manufacturing ontology that bridges ISA-95 + AutomationML + a PDDL action model. (architect)
+- **Sprint 6 — Vendor briefing pack:** Convert the survey into a stakeholder-facing slide deck with deployment case studies, costs, and integration risk per top-5 solution. (project-leader + documenter)
+- **Continuous:** Monthly `/research` refresh appended to `data/research.db` to catch new arXiv preprints; trigger a re-rank if any new R1/R2 entry appears.
+────────────────────────────────────────────────────────────
+
+[2026-05-14 20:57:15] USER → architect
+────────────────────────────────────────────────────────────
+Review the following implementation plan from your specialist perspective.
+Identify gaps, risks, missing steps, or improvements relevant to your role.
+Return only your findings as structured Markdown — do not rewrite the full plan.
+
+Plan:
+# Sprint Backlog: Ontology-Driven Dynamic Planning & Scheduling — Industry Solver Survey
+
+**Goal:** Produce a ranked, evidence-backed survey of existing solvers/frameworks for dynamic planning and scheduling in manufacturing/industry where the domain (machines, tools, robots, locations, products, components, operations, relations) is represented as an ontology — distinguishing real, deployed applications from purely hypothetical/academic proposals.
+**Estimated sprints:** 3
+**Date:** 2026-05-14
+
+## Questions & Clarifications
+- **Industry scope:** Discrete manufacturing only, or also process industry (chemical, pharma), logistics/warehouse robotics, and construction? *Assumption: discrete manufacturing + robotic cells, with logistics as adjacent.*
+- **"Solver" definition:** Should the survey cover (a) constraint/OR solvers (CP-SAT, OPTAPLANNER, OR-Tools) wrapped by an ontology layer, (b) AI planners (PDDL/HTN) consuming ontologies, (c) MAS/agent-based schedulers, or (d) all of the above? *Assumption: all of the above, tagged by category.*
+- **Ontology formalism:** OWL/RDF only, or also include SysML, AutomationML, IEC 62264/B2MML, ISA-95, OntoCAPE, MASON, ADACOR? *Assumption: include all major manufacturing ontologies.*
+- **"Dynamic" interpretation:** Reactive rescheduling on disturbances, online/rolling-horizon, or both? *Assumption: both, but flagged separately.*
+- **Output format:** Markdown report only, or also a structured CSV/SQLite table of candidates for later re-use? *Assumption: both — markdown report + `data/research.db` entries.*
+- **Time horizon for sources:** Restrict to last 10 years (2015–2026)? *Assumption: yes, with seminal pre-2015 work cited only when foundational.*
+- **Ranking criteria — confirm weighting:** Deployment evidence (40%), reproducibility/open-source artefacts (20%), industrial partner named (20%), benchmark/quantitative results (10%), recency (10%). *Assumption: yes unless user overrides.*
+
+## Assumptions
+- The user wants a decision-support artefact, not a prototype implementation.
+- The agent team has access to Brave Search, WebFetch, and the `research-mcp` server (arXiv + storage in `data/research.db`).
+- "Thesis" in the prompt is interpreted as "candidate solution/paper," not a single PhD thesis.
+- Closed-source commercial tools (Siemens Opcenter, SAP DM, Flexsim, Dassault DELMIA) will be included as "real-applicable" entries even when academic detail is limited, using vendor whitepapers and case studies.
+- Ranking will be 5-tier: **R1 Production-deployed → R2 Pilot/industrial trial → R3 Lab prototype with real data → R4 Simulation-only → R5 Conceptual/hypothetical**.
+- Output language: English; diagrams in Mermaid per CLAUDE.md.
+
+---
+
+## Sprint 1 — Scope, taxonomy, and search strategy
+
+**Goal:** Lock the survey scope, define the ranking rubric, and produce a search plan that won't drown in noise. Deliver an initial candidate long-list (≥30 entries) with raw metadata.
+
+1. **project-leader** — Confirm scope answers above (if user replies) and freeze the ranking rubric (R1–R5) + weighting. Emit a one-page `survey-charter.md` to `agent/adr/`. → _Expected output: JSON `{scope, rubric, weights, exclusion_criteria}` + charter file path._
+2. **architect** — Define the ontology-axes taxonomy (formalism × planning paradigm × industry vertical × dynamism level) and the candidate-record schema (fields: id, title, year, venue, authors, formalism, solver_type, industry, deployment_tier, artefact_url, evidence_snippets). Produce a Mermaid `graph TD` of the taxonomy. → _Expected output: JSON schema + Mermaid diagram, written to `agent/adr/ADR-001-survey-taxonomy.md`._
+3. **researcher** — Execute parallel searches (Brave + arXiv via `research-mcp`, `compact=true`) using seeded query bundles: ["ontology-based scheduling manufacturing", "OWL job-shop dynamic rescheduling", "MASON ADACOR PROSA industry case", "PDDL ontology manufacturing deployment", "AutomationML scheduling solver", "ISA-95 ontology MES"]. Cap 5 results per query. Persist all hits to `data/research.db` table `findings` with a `survey_id` tag. → _Expected output: JSON `{total_hits, deduped_count, db_rows_written}`._
+
+**Definition of Done:**
+- `survey-charter.md` and `ADR-001-survey-taxonomy.md` committed on a feature branch.
+- ≥30 deduplicated candidate records in `data/research.db` with consistent schema.
+- Ranking rubric reviewed and signed off (project-leader).
+
+---
+
+## Sprint 2 — Deep evidence extraction and tier classification
+
+**Goal:** Convert the long-list into a scored short-list of ~15 entries, each with extracted evidence for its tier placement.
+
+1. **researcher** — For each long-list entry, fetch full text/abstract (WebFetch + `summarize_paper`) and extract: (a) ontology formalism used, (b) solver/algorithm, (c) named industrial partner, (d) dataset/benchmark, (e) deployment evidence quote with URL. Cap at 5 papers per batch, run 3 batches in parallel. → _Expected output: JSON array of enriched records, one row per candidate, written back to `findings`._
+2. **researcher** — Targeted vendor scan: pull case studies/whitepapers for DELMIA, Siemens Opcenter APS, SAP Digital Manufacturing, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner industrial users, Google OR-Tools manufacturing deployments. Flag which expose an ontology/semantic layer vs proprietary data model. → _Expected output: JSON list of 5–10 commercial entries with deployment evidence._
+3. **project-leader** — Apply the R1–R5 rubric against each enriched record; compute weighted score; produce the ranked short-list (≥15). Identify gaps where evidence is too thin and request one more research pass if needed. → _Expected output: JSON `{ranked_list, score_breakdown, evidence_gaps}`._
+
+**Definition of Done:**
+- Every short-listed entry has ≥1 verifiable evidence URL and a tier (R1–R5) with justification text.
+- Vendor/commercial coverage represented (not academia-only).
+- Ranked list reviewed; no entry placed in R1/R2 without a named deployment site or production reference.
+
+---
+
+## Sprint 3 — Synthesis, ranked report, and gap analysis
+
+**Goal:** Ship the final deliverable: a ranked Markdown report the user can act on, plus a machine-readable export.
+
+1. **architect** — Draft the comparative analysis: cluster the ranked entries by paradigm (CP/OR + ontology, PDDL/HTN + ontology, MAS + ontology, hybrid neuro-symbolic), draw a Mermaid `graph TB` comparing capability coverage (dynamism, scalability, ontology depth, deployment maturity). → _Expected output: analysis section in Markdown + 2 Mermaid diagrams._
+2. **documenter** — Assemble `reports/2026-05-14-ontology-dynamic-scheduling-survey.md` with: executive summary, taxonomy diagram, ranked table (R1→R5), per-entry one-pagers for top 10, gap analysis ("where ontology meets dynamic scheduling in real factories — and where it doesn't yet"), and recommendations for next research/build steps. Export the ranked table as `reports/ranked-candidates.csv`. → _Expected output: report path + CSV path._
+3. **project-leader** — Final review: verify each R1/R2 claim against its evidence URL, sanity-check the recommendations are commercially defensible, and write a 1-paragraph "go/no-go" steer on whether ontology-driven dynamic scheduling is mature enough to pilot in 2026. → _Expected output: JSON `{review_status, blocking_issues, go_no_go_paragraph}` appended to the report._
+
+**Definition of Done:**
+- Markdown report + CSV exist and are linked from `agent/README.md` index.
+- Top-10 entries each have a one-pager with: problem framing, ontology, solver, deployment tier, citation, link.
+- Gap analysis names ≥3 specific unsolved problems suitable for follow-up work.
+- Go/no-go paragraph is unambiguous and references at least 2 R1/R2 entries.
+
+---
+
+## Risks & Dependencies
+
+- **Evidence asymmetry:** Commercial tools rarely publish ontology internals; academic tools rarely report deployments. Mitigation: explicit "evidence type" column (peer-reviewed / vendor whitepaper / press release / GitHub artefact) so reader can weight accordingly.
+- **Terminology drift:** "Ontology" is used loosely (sometimes meaning ER-schema or class hierarchy). Mitigation: in Sprint 1, define a strictness filter (must reference OWL/RDF/SysML/AutomationML/ISA-95 or equivalent formal semantics) and tag entries as `strict_ontology=true|false`.
+- **Paywall on key journals** (IEEE TII, CIRP Annals, Computers in Industry). Mitigation: use arXiv preprints, author homepages, and ResearchGate as fallbacks; flag entries where only abstract was available.
+- **Dynamic ≠ real-time:** Some papers claim "dynamic" but only do offline rescheduling. Mitigation: require an explicit disturbance/event model to qualify as R1/R2 in the "dynamic" tier.
+- **Brave/arXiv rate limits** could slow Sprint 2. Mitigation: batch in 3s with `compact=true`; cache hits in `findings` table.
+- **Scope creep into adjacent domains** (supply-chain optimisation, smart-grid scheduling). Mitigation: charter explicitly excludes these unless flagged in Sprint 1 clarifications.
+
+## Backlog (future sprints)
+
+- **Sprint 4 — Reference implementation spike:** Pick the top R1/R2 candidate with available artefact, reproduce its scheduling example on a 5-machine job-shop, measure rescheduling latency. (programmer + tester)
+- **Sprint 5 — Ontology gap map:** For the unsolved problems identified in Sprint 3, draft an ADR proposing a minimum viable manufacturing ontology that bridges ISA-95 + AutomationML + a PDDL action model. (architect)
+- **Sprint 6 — Vendor briefing pack:** Convert the survey into a stakeholder-facing slide deck with deployment case studies, costs, and integration risk per top-5 solution. (project-leader + documenter)
+- **Continuous:** Monthly `/research` refresh appended to `data/research.db` to catch new arXiv preprints; trigger a re-rank if any new R1/R2 entry appears.
+────────────────────────────────────────────────────────────
+  tokens: [agent:architect] in=5 | out=2,810 | cache_read=14,114 | cache_write=11,796 | $0.1542 | 42211ms
+
+[2026-05-14 20:58:00] AGENT [architect]
+────────────────────────────────────────────────────────────
+# Architect Review — Ontology-Driven Scheduling Survey Plan
+
+## Gaps in Architectural Specification
+
+### 1. Candidate-record schema is under-specified
+Sprint 1 Step 2 names fields but omits:
+- **Field types/cardinalities** (e.g., is `authors` a string or array? is `evidence_snippets` capped?)
+- **Primary key strategy** — `id` is listed but no generator rule (hash of DOI? UUID? `survey_id + slug`?)
+- **Foreign-key relationship** to existing `findings` table in `data/research.db` — will this be a new table, a view, or columns added? Schema migration is not addressed.
+- **Versioning** — if Sprint 2 enriches records, how are pre/post-enrichment states tracked? Recommend `record_version` + `enriched_at` columns.
+
+### 2. No ADR for the ranking algorithm itself
+The plan mentions weights (40/20/20/10/10) but treats them as a project-leader artifact. Weighted scoring is an **architectural decision** that affects reproducibility — it should live in `agent/adr/ADR-002-ranking-algorithm.md` with:
+- Formal scoring function (linear weighted sum? Pareto front? Borda count?)
+- Tie-break rules
+- How partial evidence (missing benchmark, unknown deployment date) is handled — zero? mean imputation? penalty?
+
+### 3. Missing interface contract between researcher and project-leader
+Sprint 2 Step 3 consumes "enriched records" but the JSON contract isn't pinned. Without it:
+- Researcher batches may emit inconsistent shapes across 3 parallel runs
+- Project-leader scoring cannot be deterministic
+
+**Recommendation:** Define a `CandidateRecord v1` JSON Schema in ADR-001 and lock it before Sprint 2 starts.
+
+### 4. No explicit deduplication strategy
+"Deduped_count" appears in Sprint 1 DoD but the algorithm is unspecified. Same paper may surface as arXiv preprint + journal version + ResearchGate copy + vendor whitepaper. Recommend:
+- Canonical key = `(normalised_title, first_author_surname, year)` with Levenshtein threshold
+- Cross-reference DOIs where present
+
+### 5. Mermaid diagram coverage is thin
+Plan calls for two diagrams (taxonomy + capability comparison). Missing:
+- **Sequence diagram** of the agent handoffs across the 3 sprints (which agent calls what, with what payload)
+- **ER diagram** for the `findings` table extension
+- **Data-flow diagram** showing where evidence URLs are fetched, cached, and re-verified
+
+## Risks the Plan Under-weights
+
+### 6. "Strict ontology" filter is downstream of search, not upstream
+Sprint 1 query bundles will return many false positives (any paper using "ontology" loosely). The `strict_ontology` tag is applied during enrichment (Sprint 2), so the long-list of 30 will be polluted. **Recommend:** add an LLM-based pre-filter on search results in Sprint 1 Step 3 that classifies the abstract before persistence, reducing Sprint 2 effort.
+
+### 7. Evidence-link decay is not addressed
+Vendor whitepaper URLs and case-study pages are notoriously volatile. R1/R2 claims that hinge on a vendor URL may be unverifiable in 12 months. **Recommend:** archive every evidence URL via `web.archive.org` Save Page Now at capture time and store both URLs.
+
+### 8. Closed-source commercial coverage is structurally biased
+Including Siemens/SAP/DELMIA as "R1" based on vendor-published case studies sets a much lower evidence bar than academic R1 claims. This violates the rubric's spirit. **Recommend:**
+- Separate `evidence_quality` axis (peer-reviewed / vendor-published / press release / artefact)
+- Require **two independent sources** for R1 commercial entries (e.g., vendor case study + customer-side conference talk or analyst report)
+
+### 9. No reproducibility plan for the survey itself
+A survey artefact is only valuable if a future agent can re-run it. Missing:
+- Pinned query strings (the plan gives query topics, not exact strings)
+- Pinned search date (results drift) — Sprint 1 should snapshot `executed_at` per query
+- Versioned ranking weights (so a future re-rank against new evidence is comparable)
+
+### 10. Hard constraint conflict — branching
+CLAUDE.md mandates "Never commit to `main` directly." The plan mentions a feature branch in Sprint 1 DoD but doesn't name a branch convention. Per architect constraints, this should be `feature/ontology-scheduling-survey` and explicitly stated in the charter.
+
+## Missing Steps
+
+### 11. No alternatives-considered section
+Architect outputs require at least one rejected alternative. The plan picks a 3-sprint waterfall (long-list → enrich → synthesise) without considering:
+- **Snowball sampling** from 3–5 seminal papers (Borgo, Lemaignan, Sanfilippo) — potentially higher precision, lower recall
+- **Citation-graph traversal** via OpenAlex/Semantic Scholar API instead of keyword search
+- Document the trade-off in ADR-001.
+
+### 12. No smallest-validating-experiment
+Architects should propose a cheap test before full execution. **Recommend:** Sprint 1 should pilot the search + enrichment pipeline on **3 known-good entries** (e.g., MASON, ADACOR, an OPTAPLANNER industrial paper) to validate the schema and scoring function before scaling to 30+.
+
+### 13. No mention of how the survey integrates with `agent/README.md` index
+Sprint 3 DoD says "linked from `agent/README.md` index" — but the index format isn't defined and may not exist. Architect should specify the index schema (or confirm it exists) in Sprint 1.
+
+## Suggested Additions to ADR-001
+
+- **Riskiest assumption** (explicit): That a meaningful number of R1/R2 entries actually exist. If the survey finds zero, the artefact's value collapses. Plan for this "null result" outcome — what does the report say if all entries are R3–R5?
+- **Cost ceiling**: Cap on Brave + arXiv API calls (e.g., 200 total) to bound spend and force prioritisation.
+- **Acceptance criteria for "production deployment"** (R1): named site, year of go-live, throughput/scale figure, and source that is not the vendor itself.
+
+## Priority Fixes Before Sprint 1 Kicks Off
+
+1. **Lock the `CandidateRecord v1` JSON Schema** (blocks all subagent contracts)
+2. **Author ADR-002 on the ranking algorithm** (blocks Sprint 2 Step 3)
+3. **Add a 3-entry pilot to Sprint 1** (de-risks schema + scoring before scaling)
+4. **Define the dedup canonical-key rule**
+5. **Add evidence-archival step** (Wayback machine) to Sprint 2 Step 1 and Step 2
+────────────────────────────────────────────────────────────
+  tokens: [agent:project-leader] in=5 | out=3,837 | cache_read=14,114 | cache_write=12,231 | $0.1826 | 58759ms
+
+[2026-05-14 20:58:16] AGENT [project-leader]
+────────────────────────────────────────────────────────────
+# Project Leader Review — Findings on the Ontology-Driven Scheduling Survey Plan
+
+## 1. Missing commercial framing (high priority)
+
+- **No falsifiable hypothesis stated.** A survey is a method, not an objective. The charter should open with the testable claim being investigated, e.g. *"Ontology-driven dynamic scheduling is mature enough that a 2026 pilot can de-risk a build vs buy decision for our target manufacturing segment."* Without this, the deliverable cannot be evaluated against my decision framework.
+- **Riskiest assumption not surfaced.** What single finding would invalidate the entire programme? (Candidate: *"No solver combines OWL-grade ontology depth with sub-minute rescheduling on real factory data."*) Sprint 1 should name this explicitly.
+- **No pre-committed decision rule.** Sprint 3 produces a go/no-go paragraph, but the rule should be set in Sprint 1 — e.g. *"Proceed to pilot if ≥2 R1 entries match our vertical AND total cost-of-pilot < €X; pivot to internal build if R1 = 0 but R2 ≥ 3; pause if neither holds."* Otherwise the conclusion will be retro-fitted to whatever evidence is found.
+
+## 2. Demand-side evidence absent
+
+- The plan studies **supply** (solvers/vendors) exclusively. There is no parallel track investigating **demand**: do manufacturers actually pull for ontology-driven scheduling, or is this a vendor-pushed category? Recommend adding a researcher sub-task in Sprint 1 to find ≥3 customer signals (RFPs, conference talks by end users, analyst reports — Gartner/IDC/ARC).
+- Without demand-side triangulation we violate the *two-independent-signals* rule and risk shipping a technically rigorous answer to a commercially uninteresting question.
+
+## 3. Unit economics & commercial metrics missing
+
+The candidate-record schema (Sprint 1, step 2) lacks the fields a commercial decision actually turns on:
+
+- **Licensing model** (open-source / per-seat / runtime / SaaS) and indicative price band.
+- **Total cost of ownership** signals (integration weeks, consulting partner required, hardware footprint).
+- **Time-to-first-value** reported in deployments.
+- **Switching cost** / lock-in (proprietary ontology format vs open standard).
+
+Add these to the schema before Sprint 2 begins or the ranked table will not support a buy/build/partner decision.
+
+## 4. Survivorship & confirmation bias
+
+- The query bundles in Sprint 1 only seek **successes**. Add a counter-evidence pass: *"ontology scheduling abandoned"*, *"semantic MES failure"*, *"PDDL manufacturing pilot discontinued"*. Failures are signal.
+- Vendor whitepapers feeding R1/R2 placement (Sprint 2, step 2) should carry an explicit **credibility discount** — recommend tagging `evidence_provenance ∈ {peer_reviewed, vendor_self_reported, independent_analyst, deployment_witnessed}` and forbidding R1 on vendor-self-reported alone.
+
+## 5. Triangulation gap
+
+Per principle: *at least two independent signals for strategic decisions*. The plan relies almost entirely on **document evidence**. Add at least one of:
+
+- 2–3 practitioner interviews (LinkedIn outreach to named deployment leads from R1 entries).
+- A short structured query to ARC Advisory / Gartner Peer Insights / Reddit r/PLC for end-user sentiment.
+
+Without this, no Sprint-3 recommendation should be allowed to exceed *Medium* confidence.
+
+## 6. Artefact / process compliance gaps
+
+- Plan does not update **`documentation/hypotheses.md`** — the survey itself should appear there as a tracked hypothesis with status, not only as a `survey-charter.md`.
+- Plan does not write a per-decision file under **`documentation/evidence/`** for the eventual go/no-go.
+- No **`documentation/business-case.md`** update is scheduled, although the survey directly feeds it.
+- Branch convention drift: CLAUDE.md says feature branch; my role-specific convention prefers `docs/ontology-scheduling-survey` for documentation-only work. Confirm before Sprint 1.
+- No monthly **stakeholder report** scheduled in `documentation/reports/` aside from the final deliverable — recommend an end-of-Sprint-1 interim memo so stakeholders can re-scope early if signals are weak.
+
+## 7. Scope-vs-capacity risk
+
+- 30+ long-list → 15 deep-dives → 10 one-pagers across **3 sprints** with deep evidence extraction (incl. vendor scans, full-text fetch, R1/R2 verification) is ambitious. Probable failure mode: **shallow R-tier assignments propped up by vendor marketing**.
+- Mitigation: agree a fallback — if Sprint 2 enrichment is incomplete by 70% point, **cut long-list to 20** rather than ship a half-evidenced top-15.
+
+## 8. Ranking rubric — weighting concerns
+
+- Weighting (Deployment 40 / Reproducibility 20 / Industrial partner 20 / Benchmark 10 / Recency 10) double-counts deployment signal (deployment + partner = 60%) and under-weights **dynamism quality**, which is the headline of the goal statement.
+- Suggest: Deployment 30 / Dynamism rigour 20 / Industrial partner 15 / Reproducibility 15 / Benchmark 10 / Recency 10. Force "dynamism rigour" to be evidenced (event model + measured rescheduling latency) — not just claimed.
+- Recency bias: recent R1 deployments may be too young to assess success — add a `deployment_age_months` field and treat <6 months as provisional.
+
+## 9. Missing deliverables for the business audience
+
+- No **executive one-pager** (separate from the full report) — stakeholders rarely read 30-page surveys.
+- No **buy-vs-build-vs-partner matrix** — the natural commercial output of a solver survey.
+- No **competitive positioning view** — if we built our own, which of the ranked entries are competitors vs complements?
+- Backlog Sprint 6 (vendor briefing pack) should be **pulled forward** as a Sprint-3 deliverable, not deferred — the survey is most valuable while fresh.
+
+## 10. Recommendation
+
+```
+## Recommendation: Approve plan with mandatory amendments before Sprint 1 kickoff
+
+**Hypothesis**: Ontology-driven dynamic scheduling has ≥2 production-grade
+deployments in discrete manufacturing addressable by our team in 2026.
+
+**Current evidence**: None on file — this survey IS the evidence-gathering act.
+
+**Confidence**: N/A (pre-evidence)
+
+**Riskiest assumption**: That ontology depth and real-time dynamism co-exist
+in any deployed system. If false, the entire ontology-driven framing is
+moot and the survey should pivot to "best dynamic scheduler, ontology
+optional".
+
+**Decision rule** (pre-commit before Sprint 1):
+- Proceed to pilot spike (Sprint 4) if ≥2 R1 entries match discrete-mfg
+  with open or licensable artefacts AND demand-side shows ≥3 end-user signals.
+- Pivot to internal build ADR if R1 = 0 AND R2 ≥ 3 AND demand-side strong.
+- Pause programme if R1+R2 < 3 OR demand-side absent.
+
+**Proposed next experiment**: Before Sprint 1 step 3 (broad search), run a
+1-day demand-side probe (researcher, 2026-05-15) to test whether end-user
+pull exists. If it doesn't, narrow the survey scope before sinking
+3 sprints of capacity.
+```
+────────────────────────────────────────────────────────────
+  tokens: [agent:researcher] in=2 | out=3,735 | cache_write=18,358 | $0.1281 | 80079ms
+
+[2026-05-14 20:58:37] AGENT [researcher]
+────────────────────────────────────────────────────────────
+## Researcher Agent Review — Ontology-Driven Dynamic Planning & Scheduling Survey Plan
+
+*Perspective: evidence quality, search methodology, source coverage, and research rigour*
+
+---
+
+### 🔴 Critical Gaps
+
+#### 1. Search corpus is drastically under-specified for a ≥30-entry long-list
+
+Six query bundles × 5 results each = 30 raw hits maximum — leaving zero headroom for duplicates, irrelevant results, or paywall-blocked entries. After deduplication the target will likely not be reached.
+
+**Missing query vectors:**
+- `"knowledge graph" scheduling manufacturing deployment`
+- `"digital twin" ontology scheduling rescheduling industrial`
+- `SPARQL reasoning job-shop scheduling`
+- `"semantic web" MES APS integration`
+- `CPO OWL resource allocation manufacturing`
+- `"RFLP" OR "AutomationML" planner validation`
+- `"ontology-based" rescheduling disturbance event case study`
+
+**Missing databases entirely:**
+| Source | Why It Matters |
+|--------|----------------|
+| IEEE Xplore (INDIN, ETFA, TII, CASE) | Premier venue for deployed industrial systems |
+| Scopus / Web of Science | Required for citation snowballing |
+| ACM Digital Library | MAS and AI planning communities |
+| CORDIS (EU Horizon project DB) | Documents real industrial pilots with partner names |
+| NIST MSID / USA.gov technical reports | Reference ontology deployments in US discrete manufacturing |
+| Semantic Scholar | Free, has citation graph API for forward/backward snowballing |
+
+**Recommendation:** Double query bundles to ≥12; add explicit Semantic Scholar forward-citation pass on seminal papers (ADACOR, PROSA, PDDL4J, ROSPlan); query CORDIS for "ontology scheduling" within manufacturing ICT projects.
+
+---
+
+#### 2. No snowball / citation graph strategy
+
+A flat keyword search will miss deployed systems that cite foundational work but don't repeat the exact terms. For industrial deployment evidence, citation snowballing (forward: who cites the PROSA/ADACOR papers? backward: what do R1 candidates cite?) is often the only path to real case studies.
+
+**Recommended addition to Sprint 1:**
+> **researcher (Sprint 1, Step 4)** — For the 5 highest-cited foundational papers identified (PROSA, ADACOR, MASON, OWL-S scheduling, PDDL-based planning with ontology), retrieve forward-citation lists from Semantic Scholar API and flag any citing paper with "industry", "deployment", "pilot", or "case study" in the title or abstract. Add these to `findings` with `source_type=snowball`.
+
+---
+
+#### 3. Evidence standard for "deployment" is undefined
+
+Sprint 2 asks for "deployment evidence quote with URL" but never specifies what qualifies. A press release, a peer-reviewed case study, and a GitHub README are not equivalent.
+
+**Required addition — explicit evidence tier matrix:**
+
+| Evidence Class | Examples | Counts for Tier |
+|---------------|----------|-----------------|
+| `E1` Peer-reviewed case study with named site | IEEE TII, CIRP Annals | R1 or R2 |
+| `E2` Vendor whitepaper with named customer | Siemens, ABB PDFs | R2 at most |
+| `E3` Press release / news article | Company blog, trade press | R2 only if corroborated |
+| `E4` Public GitHub with documented industrial use | README, issues | R2/R3 |
+| `E5` Abstract/preprint only | arXiv without peer review | R3/R4 |
+| `E6` Author claim without external corroboration | "We deployed at Plant X" with no URL | R4 only |
+
+Without this matrix, project-leader tier assignments in Sprint 2 Step 3 have no stable evidence basis.
+
+---
+
+### 🟡 Significant Risks
+
+#### 4. Language and geography bias
+
+The plan searches in English only. Critical manufacturing ontology/scheduling work exists in:
+- **German**: Fraunhofer IPA, DFKI (IAIS), TU Munich — ISA-95 + OWL implementations, frequently published in German-language proceedings or with German-only technical reports
+- **Japanese**: Fanuc, OMRON, Mitsubishi Electric deploy proprietary scheduling layers — evidence surfaces in IEEE/IEICE proceedings but also in Japanese Patent Office filings
+
+**Minimum mitigation:** Add `site:fraunhofer.de ontologie scheduling` and `site:jst.go.jp ontology scheduling manufacturing` targeted fetches; note in evidence gap if coverage is English-only.
+
+---
+
+#### 5. Sprint 2 batch arithmetic doesn't cover the long-list
+
+"Cap at 5 papers per batch, run 3 batches in parallel" = **15 enriched records maximum** against a 30+ entry long-list. The other half of the long-list will have no extracted evidence when project-leader runs tier assignment.
+
+**Fix:** Either raise batch ceiling to 10 per run, or schedule a fourth sequential batch for overflow, or explicitly accept that enrichment only covers the top-ranked 15 by preliminary relevance score (and flag the rest as `enrichment_status=pending`).
+
+---
+
+#### 6. Commercial vendor scan is incomplete for ontology-exposing products
+
+The listed vendors (DELMIA, Opcenter APS, SAP DM, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner, OR-Tools) miss several products where the ontology/semantic layer is publicly documented:
+
+| Product | Ontology Angle | Source Type |
+|---------|---------------|-------------|
+| PTC ThingWorx + Kepware | OPC-UA information model (ontology-adjacent) | Vendor docs |
+| Rockwell FactoryTalk Optix | ISA-95 native model | Vendor whitepaper |
+| Siemens Tecnomatix Plant Simulation | OWL export documented in research papers | Peer-reviewed |
+| Infor CloudSuite Industrial | ISA-95 B2MML integration | Case studies |
+| AVEVA (Schneider) MES | AutomationML import | Press + peer review |
+| Eclipse BaSyx (open-source AAS) | Asset Administration Shell = formal ontology | GitHub + EU IIRA docs |
+
+**Eclipse BaSyx** in particular is an R1 candidate (production deployments in EU lighthouse factories) that is likely to be missed by the current query set.
+
+---
+
+#### 7. No PRISMA-equivalent protocol — survey is not reproducible
+
+The plan produces a ranked report but no documentation of the selection process. For a "decision-support artefact" to be credible to technical stakeholders, the inclusion/exclusion funnel must be logged:
+
+```
+Initial hits → Deduplication → Title/abstract screen → Full-text eligibility → Final inclusion
+```
+
+**Recommended artefact:** Add a `PRISMA_flow.md` (or equivalent named section in the report) recording counts at each gate. This is low-effort (researcher logs counts to `findings` metadata) but significantly raises credibility.
+
+---
+
+#### 8. `strict_ontology` flag is defined but filter criteria are not
+
+The risk section mentions tagging entries `strict_ontology=true|false` but never defines the threshold. An entry using ISA-95 class hierarchy in XML should be classified differently from one using OWL with SWRL rules + a reasoner.
+
+**Proposed strictness spectrum (add to Sprint 1 charter):**
+
+| Level | Criterion |
+|-------|-----------|
+| `S3` Full formal ontology | OWL-DL/OWL-2, SysML, AutomationML with AML schema, PDDL types mapped to OWL |
+| `S2` Semi-formal | ISA-95/B2MML, IEC 62264 without reasoning layer, UML with constraints |
+| `S1` Informal | ER schema, relational DB class hierarchy, informal "ontology" in paper title only |
+
+Only S2+ should qualify as `strict_ontology=true`.
+
+---
+
+### 🟢 Research Methodology Observations (minor)
+
+| # | Observation |
+|---|-------------|
+| M1 | The `research-mcp` `summarize_paper` tool is referenced but not listed in the CLAUDE.md tools table — verify it is live before Sprint 2 begins or substitute with WebFetch + manual abstract extraction. |
+| M2 | No plan for handling **retracted papers** — add a retraction check step (Retraction Watch API or CrossRef) for any peer-reviewed entry placed at R1/R2. |
+| M3 | The 2015–2026 time filter is sensible but the plan should explicitly state how seminal pre-2015 papers (e.g., PROSA 1998, ADACOR 2005) are handled in the ranking rubric — they cannot score on "recency" but should not be penalised out of R1 if deployment evidence is current. |
+| M4 | Brave Search returns SEO-optimised pages, not peer-reviewed results. It should be used for **vendor/grey literature only**; arXiv + Semantic Scholar for academic hits. The plan conflates these. |
+| M5 | No **inter-rater check** on tier assignment. At minimum, researcher and project-leader should independently tier 5 entries in Sprint 2 and reconcile before bulk scoring — otherwise the rubric has never been validated against real disagreements. |
+
+---
+
+### Recommended Additions Summary
+
+```
+Sprint 1 — add:
+  □ Step 4: Semantic Scholar forward-citation snowball on 5 seminal papers
+  □ Step 5: Query CORDIS EU project database for ontology + scheduling + manufacturing
+  □ Charter must define evidence tier matrix (E1–E6) and ontology strictness (S1–S3)
+  □ Expand query bundles to ≥12 with additional terms listed above
+
+Sprint 2 — add:
+  □ Step 4: Eclipse BaSyx / AAS deployment evidence fetch
+  □ Step 5: Targeted German/Japanese language source scan (Fraunhofer, JST)
+  □ Fix batch arithmetic (15-paper ceiling vs 30+ long-list)
+  □ Retraction check for any R1/R2 peer-reviewed entry
+
+Sprint 3 — add:
+  □ PRISMA-equivalent selection funnel documented in report appendix
+  □ Researcher validates evidence URLs independently before project-leader writes go/no-go
+```
+────────────────────────────────────────────────────────────
+  tokens: [plan:enrich-synthesise] in=5 | out=10,511 | cache_read=14,114 | cache_write=20,870 | $0.4096 | 126000ms
+
+[2026-05-14 21:00:45] AGENT [plan enriched]
+────────────────────────────────────────────────────────────
+# Plan: Sprint Backlog: Ontology-Driven Dynamic Planning & Scheduling — Industry Solver Survey (v2)
+
+**Task:** Produce a ranked, evidence-backed survey of existing solvers/frameworks for dynamic planning and scheduling in manufacturing/industry where the domain (machines, tools, robots, locations, products, components, operations, relations) is represented as an ontology — distinguishing real, deployed applications from purely hypothetical/academic proposals, framed against a falsifiable commercial hypothesis.
+**Complexity:** High
+**Estimated sprints:** 3 (+ 1-day pre-Sprint-1 demand probe)
+**Date:** 2026-05-14
+**Revision:** v2 — incorporates project-leader, researcher, and architect reviews
+
+---
+
+## Hypothesis (new — required by project-leader review §1)
+
+> **H1:** Ontology-driven dynamic scheduling has ≥2 production-grade deployments in discrete manufacturing addressable by our team in 2026, where "ontology" means S2+ formal semantics (ISA-95 / OWL / SysML / AutomationML / AAS) and "dynamic" means a documented event/disturbance model with measured rescheduling latency.
+
+- **Current evidence on file:** None — this survey *is* the evidence-gathering act.
+- **Confidence:** N/A (pre-evidence).
+- **Riskiest assumption:** That ontology depth (S2+) and real-time dynamism (sub-minute rescheduling on real factory data) co-exist in any deployed system. If false, the entire ontology-driven framing is moot and the survey should pivot to *"best dynamic scheduler, ontology optional"*.
+- **Pre-committed decision rule (set in Sprint 1, applied in Sprint 3):**
+  - **Proceed to pilot spike** (backlog Sprint 4) if **≥2 R1 entries** match discrete-mfg with open or licensable artefacts **AND** demand-side shows **≥3 end-user signals**.
+  - **Pivot to internal-build ADR** if **R1 = 0 AND R2 ≥ 3 AND** demand-side strong.
+  - **Pause programme** if **R1+R2 < 3 OR** demand-side absent.
+
+---
+
+## Questions & Clarifications
+- **Industry scope:** Discrete manufacturing only, or also process industry (chemical, pharma), logistics/warehouse robotics, and construction? *Assumption: discrete manufacturing + robotic cells; logistics adjacent, flagged not deep-dived.*
+- **"Solver" definition:** (a) constraint/OR solvers (CP-SAT, OptaPlanner, OR-Tools) wrapped by an ontology layer, (b) AI planners (PDDL/HTN) consuming ontologies, (c) MAS/agent-based schedulers, (d) hybrid neuro-symbolic — *Assumption: all of the above, tagged by category.*
+- **Ontology formalism:** OWL/RDF only, or also SysML, AutomationML, IEC 62264/B2MML, ISA-95, OntoCAPE, MASON, ADACOR, Asset Administration Shell? *Assumption: include all; strictness tier S1/S2/S3 (see §Strictness rubric below).*
+- **"Dynamic" interpretation:** Reactive rescheduling on disturbances vs online/rolling-horizon. *Assumption: both, with explicit event-model requirement to qualify for R1/R2.*
+- **Output format:** Markdown report + CSV + SQLite findings + executive one-pager + buy-vs-build-vs-partner matrix. *Confirm.*
+- **Time horizon:** 2015–2026; seminal pre-2015 work (PROSA 1998, ADACOR 2005, MASON) cited as foundational only and exempted from the recency axis. *Confirm.*
+- **Ranking weights (revised per project-leader §8):** Deployment 30 / Dynamism rigour 20 / Industrial partner 15 / Reproducibility 15 / Benchmark 10 / Recency 10. *Confirm before charter freeze.*
+- **Branch convention:** `docs/ontology-scheduling-survey` (project-leader's documentation-branch convention) vs `feature/ontology-scheduling-survey` (CLAUDE.md default). *Recommend the docs/ prefix — confirm.*
+
+## Assumptions
+- The user wants a decision-support artefact, not a prototype.
+- The agent team has access to Brave Search, WebFetch, `research-mcp` (arXiv + `data/research.db`); access to **Semantic Scholar API**, **CORDIS**, and **OpenAlex** must be confirmed or substituted with WebFetch in Sprint 1.
+- "Thesis" in the prompt is read as "candidate solution/paper," not a single PhD thesis.
+- Closed-source commercial tools are included as candidates but require **two independent sources** for any R1 placement (architect §8, project-leader §4).
+- Ranking is 5-tier: **R1 Production-deployed → R2 Pilot/industrial trial → R3 Lab prototype with real data → R4 Simulation-only → R5 Conceptual/hypothetical**.
+- Diagrams Mermaid only per CLAUDE.md. Subagent outputs JSON only per token-budget rules.
+
+---
+
+## Schemas & Rubrics (locked before Sprint 1 — architect §1, §2, §3)
+
+### `CandidateRecord v1` (JSON Schema, ADR-001)
+
+```json
+{
+  "id": "sha1(normalised_title + first_author_surname + year)",
+  "survey_id": "ontology-sched-2026-05",
+  "title": "string",
+  "year": "integer",
+  "venue": "string",
+  "authors": ["string"],
+  "doi": "string|null",
+  "url_primary": "string",
+  "url_archived": "string (web.archive.org snapshot)",
+  "formalism": "OWL|RDF|SysML|AutomationML|ISA-95|B2MML|AAS|other|none",
+  "strictness": "S1|S2|S3",
+  "strict_ontology": "boolean (true iff S2 or S3)",
+  "solver_type": "CP|MILP|SAT|PDDL|HTN|MAS|RL|hybrid|other",
+  "industry": "discrete-mfg|process|logistics|robotic-cell|other",
+  "dynamism_kind": "reactive|rolling-horizon|both|none",
+  "event_model_present": "boolean",
+  "rescheduling_latency_seconds": "number|null",
+  "deployment_tier": "R1|R2|R3|R4|R5",
+  "deployment_age_months": "integer|null",
+  "evidence_class": "E1|E2|E3|E4|E5|E6",
+  "evidence_provenance": "peer_reviewed|vendor_self_reported|independent_analyst|deployment_witnessed",
+  "named_site": "string|null",
+  "industrial_partner": "string|null",
+  "artefact_url": "string|null (GitHub, Zenodo, etc.)",
+  "licensing_model": "OSS|per-seat|runtime|SaaS|unknown",
+  "indicative_price_band": "string|null",
+  "ttv_weeks": "integer|null",
+  "integration_effort": "string|null",
+  "switching_cost": "low|medium|high|unknown",
+  "evidence_snippets": ["string (cap 5, each ≤500 chars)"],
+  "score_breakdown": {"deployment": "number", "dynamism": "number", "partner": "number", "reproducibility": "number", "benchmark": "number", "recency": "number", "total": "number"},
+  "retraction_check": "clean|retracted|unchecked",
+  "record_version": "integer",
+  "enriched_at": "ISO-8601 datetime",
+  "executed_at": "ISO-8601 datetime (search snapshot)"
+}
+```
+
+- **Primary key:** `id` = SHA1 of `(normalised_title, first_author_surname, year)` (architect §1).
+- **Storage:** New table `survey_candidates` in `data/research.db`, FK `findings.candidate_id` for evidence rows. Schema migration script committed in Sprint 1.
+- **Versioning:** Each enrichment pass increments `record_version`; raw + enriched states retained.
+
+### Evidence-class matrix (researcher §3)
+
+| Class | Examples | Max tier |
+|-------|----------|----------|
+| `E1` Peer-reviewed case study with named site | IEEE TII, CIRP Annals | R1 or R2 |
+| `E2` Vendor whitepaper with named customer | Siemens, ABB PDFs | R2 max (R1 only with corroborating E1/E3-independent) |
+| `E3` Independent press / analyst | ARC, Gartner, trade press | R2 (corroborating only) |
+| `E4` Public GitHub with documented industrial use | README, issues | R2/R3 |
+| `E5` Abstract/preprint only | arXiv pre-peer-review | R3/R4 |
+| `E6` Author self-claim without external corroboration | Conference slide | R4 max |
+
+### Ontology strictness spectrum (researcher §8)
+
+| Level | Criterion | `strict_ontology` |
+|-------|-----------|-------------------|
+| `S3` Full formal ontology | OWL-DL/OWL-2 + reasoner, SysML, AutomationML w/ AML schema, PDDL types mapped to OWL, AAS sub-models | true |
+| `S2` Semi-formal | ISA-95/B2MML, IEC 62264 without reasoning layer, UML with OCL | true |
+| `S1` Informal | ER schema, relational class hierarchy, "ontology" in title only | false |
+
+### Ranking algorithm (ADR-002 — architect §2)
+
+- **Scoring function:** Linear weighted sum (Deployment 30 / Dynamism rigour 20 / Industrial partner 15 / Reproducibility 15 / Benchmark 10 / Recency 10); each axis normalised to [0,1].
+- **Dynamism rigour:** requires `event_model_present=true` AND `rescheduling_latency_seconds != null` for max score.
+- **Tie-break:** higher `evidence_provenance` (peer_reviewed > deployment_witnessed > independent_analyst > vendor_self_reported); then more recent `deployment_age_months ≥ 6`.
+- **Partial evidence:** unknown values scored as 0 (penalty, not imputation) — recorded explicitly in `score_breakdown`.
+- **Provisional flag:** `deployment_age_months < 6` → entry marked `provisional=true`, max R-tier capped at R2.
+- **Vendor R1 gate:** R1 requires two independent sources (E1 + E3, or E1 + deployment_witnessed); vendor-self-reported alone never qualifies for R1 (project-leader §4, architect §8).
+
+---
+
+## Sprint 0 — Demand-side probe (1 day, before Sprint 1 — project-leader §2, §10)
+
+1. **researcher** — 1-day end-user-pull probe: hunt for ≥3 demand signals (RFPs/RFIs mentioning ontology + scheduling, end-user conference talks at MESA, ARC Forum, Hannover Messe; Gartner/IDC/ARC analyst notes; r/PLC, r/manufacturing sentiment threads; LinkedIn posts by named MES/APS leads). Tag `demand_signal_type ∈ {RFP, talk, analyst, community}`. → _Expected output: JSON `{signal_count, signals: [...], verdict: strong|weak|absent}`._
+2. **project-leader** — Gate decision: if `demand_signal_type` count <2, narrow scope (e.g., to a single vertical with confirmed pull) **before** the 3-sprint commitment.
+
+**Definition of Done:** Demand verdict logged in `documentation/hypotheses.md` against H1; scope confirmed or narrowed.
+
+---
+
+## Sprint 1 — Scope, taxonomy, schema, and pilot validation
+
+**Goal:** Lock charter, schemas, rubrics, ADRs; produce a deduplicated long-list of **≥30 candidates** validated against a 3-entry pilot run.
+
+1. **project-leader** — Freeze charter (`agent/adr/ADR-000-survey-charter.md`): hypothesis H1, riskiest assumption, decision rule, rubric weights, exclusion criteria, cost ceiling (≤200 Brave+arXiv calls), branch name. Append H1 to `documentation/hypotheses.md`. → _JSON `{charter_path, hypothesis_id, decision_rule}`._
+2. **architect** — Author ADR-001 (taxonomy + `CandidateRecord v1` JSON Schema + dedup canonical key + DB migration) and ADR-002 (ranking algorithm). Diagrams (Mermaid only):
+   - `flowchart TD` taxonomy (formalism × paradigm × industry × dynamism)
+   - `sequenceDiagram` of agent handoffs across Sprints 1–3
+   - ER diagram for `survey_candidates` ↔ `findings`
+   - Data-flow diagram for evidence URL fetch → archive → re-verify
+   - **Alternatives considered**: keyword search vs snowball-only vs citation-graph traversal (OpenAlex/Semantic Scholar) — document rejected paths.
+   → _JSON `{adr_paths, schema_path, migration_path, diagrams}`._
+3. **researcher (pilot — architect §12)** — Run schema + scoring against 3 known-good entries (MASON, ADACOR-derivative deployment paper, an OptaPlanner industrial case). Fail-fast if schema is wrong before scaling. → _JSON `{pilot_results, schema_validation, scoring_validation}`._
+4. **researcher** — Execute parallel searches with **≥12 query bundles** (`compact=true`, max 5 results each → ~60 raw hits headroom for ≥30 deduped):
+   - "ontology-based scheduling manufacturing"
+   - "OWL job-shop dynamic rescheduling"
+   - "MASON ADACOR PROSA industry case"
+   - "PDDL ontology manufacturing deployment"
+   - "AutomationML scheduling solver"
+   - "ISA-95 ontology MES"
+   - "knowledge graph scheduling manufacturing deployment"
+   - "digital twin ontology scheduling rescheduling"
+   - "SPARQL reasoning job-shop scheduling"
+   - "semantic web MES APS integration"
+   - "Asset Administration Shell scheduling rescheduling"
+   - "ontology rescheduling disturbance event case study"
+   - **Counter-evidence pass (project-leader §4):** "ontology scheduling abandoned", "semantic MES failure", "PDDL manufacturing pilot discontinued"
+   - **Language passes:** `site:fraunhofer.de ontologie scheduling`, `site:dfki.de`, `site:jst.go.jp ontology scheduling manufacturing`
+   - **Database passes:** Semantic Scholar API, IEEE Xplore (INDIN/ETFA/TII/CASE), ACM DL, CORDIS EU Horizon projects, NIST MSID, Scopus where available.
+   - **LLM pre-filter (architect §6):** classify each abstract for `strict_ontology ∈ {true, false, unclear}` before persistence; drop `false` unless flagged as counter-evidence.
+   - **Snowball (researcher §2):** forward-citation traversal on 5 seminal papers (PROSA, ADACOR, MASON, OWL-S scheduling, ROSPlan), filter citing papers for "industry", "deployment", "pilot", "case study"; tag `source_type=snowball`.
+   - **Snapshot:** `executed_at` ISO-8601 per query (architect §9).
+   → _JSON `{total_hits, deduped_count, pre_filter_drop, snowball_adds, db_rows_written}`._
+5. **researcher** — Targeted commercial scan including (project-leader §3, researcher §6): DELMIA, Siemens Opcenter APS, Tecnomatix Plant Simulation, SAP DM, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner, OR-Tools, **PTC ThingWorx+Kepware (OPC-UA info model)**, **Rockwell FactoryTalk Optix (ISA-95)**, **Infor CloudSuite (B2MML)**, **AVEVA MES (AutomationML)**, **Eclipse BaSyx / AAS (open-source, EU lighthouse-factory deployments — likely R1)**. Capture `licensing_model`, `indicative_price_band`, `ttv_weeks`, `switching_cost` per record. → _JSON list._
+6. **project-leader** — Issue an **interim stakeholder memo** (`documentation/reports/2026-05-21-interim-survey-memo.md`) after the long-list lands, so scope can be re-cut early if signals are weak (project-leader §6).
+
+**Definition of Done:**
+- ADR-000, ADR-001, ADR-002 committed on `docs/ontology-scheduling-survey`.
+- DB migration applied; `survey_candidates` table populated.
+- ≥30 deduped candidates with consistent v1 schema; pilot run green.
+- Demand-side gate (Sprint 0) verdict referenced in charter.
+- Interim memo distributed.
+
+---
+
+## Sprint 2 — Deep evidence extraction, triangulation, and tier classification
+
+**Goal:** Convert the long-list into a scored short-list (~15) with multi-source evidence per R1/R2 entry.
+
+1. **researcher** — Full-text enrichment (`summarize_paper` if live, else WebFetch + manual abstract). **Batch ceiling raised to 10 papers × 3 batches = 30 enriched records minimum** (researcher §5). Extract: formalism, strictness (S1/S2/S3), solver, industrial partner, event model, rescheduling latency, dataset, evidence quote + URL, deployment age, licensing, TTV. Archive every URL via `web.archive.org` Save Page Now (architect §7); store both `url_primary` and `url_archived`. → _JSON array of enriched records, `record_version=2`._
+2. **researcher** — Commercial deep-dive on the Sprint 1 vendor list (incl. Eclipse BaSyx, ThingWorx, FactoryTalk). Flag which expose an ontology/semantic layer publicly vs proprietary. Capture customer-side conference talks or analyst reports to enable two-source R1 corroboration. → _JSON list 5–10 entries._
+3. **researcher** — **Practitioner triangulation (project-leader §5):** structured LinkedIn outreach to 2–3 named deployment leads from candidate R1 entries; short ARC Peer Insights / Gartner Peer Insights / r/PLC scrape for end-user sentiment. Outcome: ≥1 independent signal per candidate R1 entry. → _JSON `{contacts_attempted, signals_obtained}`._
+4. **researcher** — Retraction check on every peer-reviewed candidate via Retraction Watch / CrossRef (researcher §M2). Set `retraction_check` field. Drop or flag retracted entries.
+5. **researcher** + **project-leader** — **Inter-rater check (researcher §M5):** both agents independently tier the same 5 entries; reconcile any disagreement before bulk scoring. Log Cohen's κ or simple agreement %.
+6. **project-leader** — Apply ADR-002 ranking against enriched records; produce ranked short-list (≥15) with score breakdowns. Enforce vendor R1 gate (two independent sources). Identify `evidence_gaps`. If enrichment <70% complete at Sprint-2 70% point, **cut long-list to 20** rather than ship half-evidenced top-15 (project-leader §7). Update `documentation/hypotheses.md` with intermediate confidence on H1. → _JSON `{ranked_list, score_breakdown, evidence_gaps, hypothesis_update}`._
+
+**Definition of Done:**
+- Every short-listed entry has ≥1 verifiable + archived evidence URL, a tier with justification, evidence class, strictness level.
+- R1 entries each carry ≥2 independent sources; no vendor-self-reported R1.
+- Retraction check complete on every peer-reviewed entry.
+- Inter-rater reconciliation logged.
+- Commercial coverage represented (Eclipse BaSyx + ≥4 proprietary vendors).
+- Hypotheses doc updated.
+
+---
+
+## Sprint 3 — Synthesis, ranked report, gap analysis, and commercial deliverables
+
+**Goal:** Ship a decision-grade artefact: ranked report, executive one-pager, buy-vs-build-vs-partner matrix, machine-readable export.
+
+1. **architect** — Comparative analysis: cluster ranked entries by paradigm (CP/OR + ontology, PDDL/HTN + ontology, MAS + ontology, hybrid neuro-symbolic). Diagrams (Mermaid):
+   - `graph TB` capability coverage (dynamism × scalability × ontology depth × deployment maturity)
+   - `flowchart LR` PRISMA-equivalent selection funnel (researcher §7)
+   - Competitive positioning view (build-vs-buy-vs-partner — project-leader §9)
+   → _Analysis section + 3 Mermaid diagrams._
+2. **researcher** — Independent URL re-verification on every R1/R2 entry **before** the go/no-go is written (researcher §M5 addendum). Refresh archived snapshots if drift detected. → _JSON `{verified, drifted, broken}`._
+3. **documenter** — Assemble `reports/2026-05-14-ontology-dynamic-scheduling-survey.md` with:
+   - Executive summary
+   - Hypothesis H1 and pre-committed decision rule
+   - Taxonomy diagram
+   - PRISMA selection funnel + counts
+   - Ranked table (R1→R5) with score breakdowns and evidence class
+   - Per-entry one-pagers for top 10 (problem framing, ontology, solver, deployment tier, citation, license, TTV)
+   - **Buy-vs-build-vs-partner matrix** (project-leader §9)
+   - **Competitive positioning view** (complement vs competitor if we build)
+   - Gap analysis ("where ontology meets dynamic scheduling in real factories — and where it doesn't yet"): ≥3 named unsolved problems
+   - Recommendations
+   - Appendix: query strings + `executed_at` snapshots (reproducibility — architect §9)
+   - Export ranked table as `reports/ranked-candidates.csv`.
+4. **documenter** — Produce **separate executive one-pager** `reports/exec-one-pager.md` (≤1 page, no jargon, decision-rule front-and-centre — project-leader §9).
+5. **documenter** — Pull forward **Sprint 6 backlog (vendor briefing pack)** as a Sprint-3 deliverable (project-leader §9): `reports/vendor-briefing-pack.md` with top-5 deployment case studies, costs, integration risk.
+6. **project-leader** — Final review: verify each R1/R2 claim against archived evidence; apply decision rule; write the **go/no-go verdict** as a per-decision file under `documentation/evidence/2026-05-14-ontology-scheduling-go-no-go.md`; update `documentation/business-case.md`; close out H1 in `documentation/hypotheses.md` with final confidence. → _JSON `{review_status, blocking_issues, verdict, hypothesis_status}`._
+7. **documenter** — Update `agent/README.md` index (architect §13 — confirm or define index schema in Sprint 1 if missing) with links to all deliverables.
+
+**Definition of Done:**
+- Markdown report + CSV + exec one-pager + buy/build/partner matrix + vendor briefing pack all committed and linked from `agent/README.md`.
+- Top-10 one-pagers complete with license + TTV + switching cost.
+- Gap analysis names ≥3 unsolved problems suitable for follow-up.
+- Go/no-go verdict cites ≥2 R1/R2 entries by name, applies the pre-committed decision rule, and lives in `documentation/evidence/`.
+- `documentation/hypotheses.md` and `documentation/business-case.md` updated.
+- Reproducibility appendix present (query strings + `executed_at` per query).
+
+---
+
+## Risks & Dependencies
+
+- **Evidence asymmetry:** Commercial tools rarely publish ontology internals; academic tools rarely report deployments. *Mitigation:* `evidence_class` + `evidence_provenance` columns; two-source R1 gate; vendor self-report ceilinged at R2.
+- **Terminology drift on "ontology":** *Mitigation:* upstream LLM pre-filter on abstracts in Sprint 1; S1/S2/S3 strictness scoring; `strict_ontology=true` requires S2+.
+- **Paywall on key journals** (IEEE TII, CIRP Annals, Computers in Industry). *Mitigation:* arXiv preprints, author homepages, ResearchGate; flag abstract-only entries.
+- **Dynamic ≠ real-time:** Some papers claim "dynamic" but only do offline rescheduling. *Mitigation:* explicit event model + measured rescheduling latency required for R1/R2.
+- **Evidence-link decay:** vendor URLs and case-study pages are volatile. *Mitigation:* archive every evidence URL via `web.archive.org` at capture; store both URLs; researcher re-verification pass in Sprint 3.
+- **Brave/arXiv rate limits + 200-call cost ceiling.** *Mitigation:* `compact=true`, dedup at point of write, snowball before broad re-querying.
+- **Scope creep into adjacent domains** (supply chain, smart-grid). *Mitigation:* charter explicit exclusion.
+- **Language/geography bias** (English-only sweep misses German/Japanese industrial work). *Mitigation:* Fraunhofer/DFKI/JST targeted fetches; flag remaining gaps in report.
+- **Vendor confirmation bias:** R1 placements may rest on vendor whitepapers. *Mitigation:* two-source R1 gate; counter-evidence query bundle.
+- **Demand-side absence:** the entire programme may be vendor-pushed. *Mitigation:* Sprint 0 demand probe gates the 3-sprint commitment.
+- **Null-result outcome** (architect ADR-001 addition): if every entry lands R3–R5, the report's value collapses. *Mitigation:* pre-commit a "null-result deliverable shape" — pivot the report to *"ontology depth and real-time dynamism do not yet co-exist in production; recommend X"* rather than ship a thin top-10.
+- **Schedule risk on 3-sprint scope.** *Mitigation:* 70% checkpoint cut-down rule (long-list 30 → short-list 20); pilot in Sprint 1 to de-risk schema/scoring.
+- **MCP tool availability:** `research-mcp.summarize_paper` and Semantic Scholar API access not yet confirmed. *Mitigation:* Sprint 1 verifies tool availability; WebFetch fallback documented.
+- **Inter-rater drift:** rubric unvalidated against real disagreements. *Mitigation:* Sprint 2 inter-rater reconciliation on 5 entries.
+- **Hard-constraint conflict on branching:** CLAUDE.md says "feature branch"; project-leader prefers `docs/`. *Mitigation:* confirm `docs/ontology-scheduling-survey` in the charter.
+
+## Notes
+
+- **Alternatives considered (architect §11, captured in ADR-001):**
+  - *Snowball-only sampling* from 3–5 seminal papers — rejected as primary method (recall risk) but adopted as a complementary track in Sprint 1 step 4.
+  - *Citation-graph traversal* via OpenAlex/Semantic Scholar API as primary — rejected pending API access confirmation; folded in as snowball overlay.
+  - *3-sprint waterfall* (chosen) vs *single-sprint rapid scan* — rejected: rapid scan cannot support a buy/build decision with two-source R1 evidence.
+- **Smallest validating experiment** (architect §12): Sprint 1 step 3 (3-entry pilot) tests schema + scoring before scaling.
+- **Cost ceiling:** ≤200 Brave+arXiv calls total across all sprints.
+- **Reproducibility:** all query strings + `executed_at` snapshots + ranking weights versioned; future agent can re-run.
+
+## Backlog (future sprints)
+
+- **Sprint 4 — Reference implementation spike** (triggered by "Proceed" decision): pick top R1/R2 candidate with available artefact, reproduce its scheduling example on a 5-machine job-shop, measure rescheduling latency. (programmer + tester)
+- **Sprint 5 — Ontology gap-map ADR** (triggered by "Pivot to internal build"): draft a minimum viable manufacturing ontology bridging ISA-95 + AutomationML + a PDDL action model. (architect)
+- **Continuous:** Monthly `/research` refresh into `data/research.db`; re-rank if any new R1/R2 entry appears; re-issue exec one-pager quarterly.
+────────────────────────────────────────────────────────────
+
+[2026-05-14 21:44:53] USER [buffered input]
+────────────────────────────────────────────────────────────
+at leas one solution is good enough for real world
+Dynamic means, can calculate next steps of production based on actual state. The state can be updated from IOT, Or the state can be defined by user for simulation. The processing need to be in minutes to allow calculate, replan if the state is changed.
+Ontology means that the description of the domain is defined by schema and the data. The different data can be applied to schema.
+The primary focus is on discrete manufacturing (assembly, disassembly, metal coating lines)
+Try find open access first publications, other publications after. Try use conferrence publications.
+────────────────────────────────────────────────────────────
+  tokens: [plan:refine] in=6 | out=12,972 | cache_read=15,007 | cache_write=17,560 | $0.4494 | 140337ms
+
+[2026-05-14 21:47:16] AGENT [refined plan]
+────────────────────────────────────────────────────────────
+# Plan: Sprint Backlog: Ontology-Driven Dynamic Planning & Scheduling — Industry Solver Survey (v3)
+
+**Task:** Produce a ranked, evidence-backed survey of existing solvers/frameworks for dynamic planning and scheduling in discrete manufacturing (assembly, disassembly, metal coating lines) where the domain is represented as an ontology (schema + data, applied to different instances), distinguishing real, deployed applications from purely hypothetical/academic proposals, framed against a falsifiable commercial hypothesis. **One real-world deployment is sufficient** to validate the framing.
+**Complexity:** High
+**Estimated sprints:** 3 (+ 1-day pre-Sprint-1 demand probe)
+**Date:** 2026-05-14
+**Revision:** v3 — incorporates user feedback (one R1 = sufficient; "dynamic" = minute-scale replanning on IoT/user-supplied state; "ontology" = schema + data separation; verticals = assembly/disassembly/metal coating; open-access and conference papers prioritised)
+
+---
+
+## Hypothesis (revised — user feedback §1, §2, §3)
+
+> **H1:** At least **one production-grade deployment** exists of an **ontology-driven dynamic scheduler** in discrete manufacturing (assembly, disassembly, or metal coating), where:
+> - **"Ontology"** = the domain (machines, tools, robots, locations, products, components, operations, relations) is described by a **formal schema (T-Box)** to which **different instance data (A-Box)** can be applied — schema and data are explicitly separated.
+> - **"Dynamic"** = the system **computes the next production steps from the current state**, where state is sourced from **IoT/MES signals** or **user-supplied simulation input**, and **replans within minutes** when state changes.
+> - **"Production-grade"** = deployed at a named industrial site with corroborating evidence (peer-reviewed case study, customer talk, or analyst report).
+
+- **Current evidence on file:** None — this survey *is* the evidence-gathering act.
+- **Confidence:** N/A (pre-evidence).
+- **Riskiest assumption:** That ontology depth (S2+ with explicit schema/data separation) and minute-scale dynamic replanning co-exist in at least one deployed discrete-manufacturing system. If false, the ontology-driven framing must pivot to *"best dynamic scheduler, ontology optional"*.
+- **Pre-committed decision rule (set in Sprint 1, applied in Sprint 3):**
+  - **Proceed to pilot spike** (backlog Sprint 4) if **≥1 R1 entry** matches discrete-mfg with open or licensable artefacts **AND** demand-side shows **≥3 end-user signals**.
+  - **Proceed with caution** (scoped pilot, vendor partnership) if **R1 = 1 with single-source evidence** OR **R1 = 0 AND R2 ≥ 2**.
+  - **Pivot to internal-build ADR** if **R1 = 0 AND R2 ≥ 3 AND** demand-side strong.
+  - **Pause programme** if **R1 + R2 < 2 OR** demand-side absent.
+
+---
+
+## Questions & Clarifications
+- **Industry scope:** Confirmed — **discrete manufacturing only**, with primary focus on **assembly, disassembly, and metal coating lines**. Process/logistics/construction excluded except as adjacent cited works.
+- **"Solver" definition:** All paradigms — (a) constraint/OR (CP-SAT, OptaPlanner, OR-Tools) under an ontology layer, (b) AI planners (PDDL/HTN) consuming ontologies, (c) MAS/agent-based, (d) hybrid neuro-symbolic — tagged by category.
+- **Ontology formalism:** OWL/RDF, SysML, AutomationML, IEC 62264/B2MML, ISA-95, OntoCAPE, MASON, ADACOR, Asset Administration Shell. **Strictness rubric (S1/S2/S3) revised** to require explicit schema/data (T-Box/A-Box) separation for S2+.
+- **"Dynamic" interpretation:** Confirmed — state-driven replanning, **minute-scale latency target** (not sub-minute); state may come from IoT/MES or user simulation input. Both reactive and rolling-horizon qualify.
+- **Publication-type priority:** **Open-access first** (arXiv, OpenAlex OA filter, ResearchGate, institutional repositories, Zenodo); then paywalled journals. **Conference proceedings prioritised** (INDIN, ETFA, IEEE CASE, CIRP-CMS, IFAC-MIM, INCOM, IROS, ICRA where relevant).
+- **Output format:** Markdown report + CSV + SQLite findings + executive one-pager + buy-vs-build-vs-partner matrix. *Confirm.*
+- **Time horizon:** 2015–2026; seminal pre-2015 work (PROSA 1998, ADACOR 2005, MASON) cited as foundational only.
+- **Ranking weights (revised):** Deployment 30 / Dynamism rigour 20 / Industrial partner 15 / Reproducibility 15 / Benchmark 10 / Recency 10. *Confirm before charter freeze.*
+- **Branch convention:** `docs/ontology-scheduling-survey`. *Confirm.*
+
+## Assumptions
+- The user wants a decision-support artefact, not a prototype.
+- The agent team has access to Brave Search, WebFetch, `research-mcp` (arXiv + `data/research.db`); access to **Semantic Scholar API**, **CORDIS**, **OpenAlex** (with `is_oa=true` filter), and **CORE** (open-access aggregator) must be confirmed or substituted with WebFetch in Sprint 1.
+- "Thesis" in the prompt is read as "candidate solution/paper," not a single PhD thesis.
+- Closed-source commercial tools are included as candidates but require **two independent sources** for any R1 placement.
+- Ranking is 5-tier: **R1 Production-deployed → R2 Pilot/industrial trial → R3 Lab prototype with real data → R4 Simulation-only → R5 Conceptual/hypothetical**.
+- Diagrams Mermaid only per CLAUDE.md. Subagent outputs JSON only per token-budget rules.
+- **One** R1 entry is *sufficient* to validate H1 (user feedback); the decision rule still favours redundancy via the "proceed with caution" tier when only one R1 with single-source evidence exists.
+
+---
+
+## Schemas & Rubrics (locked before Sprint 1)
+
+### `CandidateRecord v1.1` (JSON Schema, ADR-001) — revised fields in **bold**
+
+```json
+{
+  "id": "sha1(normalised_title + first_author_surname + year)",
+  "survey_id": "ontology-sched-2026-05",
+  "title": "string",
+  "year": "integer",
+  "venue": "string",
+  "venue_type": "journal|conference|workshop|preprint|whitepaper|thesis",
+  "open_access": "boolean",
+  "oa_url": "string|null",
+  "authors": ["string"],
+  "doi": "string|null",
+  "url_primary": "string",
+  "url_archived": "string (web.archive.org snapshot)",
+  "formalism": "OWL|RDF|SysML|AutomationML|ISA-95|B2MML|AAS|other|none",
+  "strictness": "S1|S2|S3",
+  "schema_data_separation": "boolean (true iff T-Box and A-Box are explicitly distinguished)",
+  "strict_ontology": "boolean (true iff S2 or S3 AND schema_data_separation)",
+  "solver_type": "CP|MILP|SAT|PDDL|HTN|MAS|RL|hybrid|other",
+  "industry": "discrete-mfg|process|logistics|robotic-cell|other",
+  "vertical": "assembly|disassembly|metal-coating|machining|mixed|other",
+  "state_source": "IoT|MES|user-simulation|hybrid|unspecified",
+  "dynamism_kind": "reactive|rolling-horizon|both|none",
+  "event_model_present": "boolean",
+  "rescheduling_latency_seconds": "number|null",
+  "rescheduling_latency_band": "sub-second|seconds|minutes|hours|offline|unknown",
+  "deployment_tier": "R1|R2|R3|R4|R5",
+  "deployment_age_months": "integer|null",
+  "evidence_class": "E1|E2|E3|E4|E5|E6",
+  "evidence_provenance": "peer_reviewed|vendor_self_reported|independent_analyst|deployment_witnessed",
+  "named_site": "string|null",
+  "industrial_partner": "string|null",
+  "artefact_url": "string|null (GitHub, Zenodo, etc.)",
+  "licensing_model": "OSS|per-seat|runtime|SaaS|unknown",
+  "indicative_price_band": "string|null",
+  "ttv_weeks": "integer|null",
+  "integration_effort": "string|null",
+  "switching_cost": "low|medium|high|unknown",
+  "evidence_snippets": ["string (cap 5, each ≤500 chars)"],
+  "score_breakdown": {"deployment": "number", "dynamism": "number", "partner": "number", "reproducibility": "number", "benchmark": "number", "recency": "number", "total": "number"},
+  "retraction_check": "clean|retracted|unchecked",
+  "record_version": "integer",
+  "enriched_at": "ISO-8601 datetime",
+  "executed_at": "ISO-8601 datetime (search snapshot)"
+}
+```
+
+- **Primary key:** `id` = SHA1 of `(normalised_title, first_author_surname, year)`.
+- **Storage:** New table `survey_candidates` in `data/research.db`, FK `findings.candidate_id` for evidence rows. Schema migration committed in Sprint 1.
+- **Versioning:** Each enrichment pass increments `record_version`; raw + enriched states retained.
+
+### Evidence-class matrix
+
+| Class | Examples | Max tier |
+|-------|----------|----------|
+| `E1` Peer-reviewed case study with named site | IEEE TII, CIRP Annals, INDIN, ETFA | R1 or R2 |
+| `E2` Vendor whitepaper with named customer | Siemens, ABB PDFs | R2 max (R1 only with corroborating E1/E3) |
+| `E3` Independent press / analyst | ARC, Gartner, trade press | R2 (corroborating only) |
+| `E4` Public GitHub with documented industrial use | README, issues | R2/R3 |
+| `E5` Abstract/preprint only | arXiv pre-peer-review | R3/R4 |
+| `E6` Author self-claim without external corroboration | Conference slide | R4 max |
+
+### Ontology strictness spectrum (revised — schema/data separation required for S2+)
+
+| Level | Criterion | `strict_ontology` |
+|-------|-----------|-------------------|
+| `S3` Full formal ontology | OWL-DL/OWL-2 + reasoner; AutomationML with AML schema; AAS sub-models; PDDL types mapped to OWL — **with explicit T-Box (schema) / A-Box (instance data) separation, allowing different data to be applied to the same schema** | true |
+| `S2` Semi-formal | ISA-95/B2MML, IEC 62264 without reasoning; UML/OCL — **with explicit schema/instance separation** | true |
+| `S1` Informal | ER schema, relational class hierarchy, "ontology" in title only, or schema/data conflated | false |
+
+### Dynamism rigour rubric (revised — minute-scale acceptable per user feedback)
+
+| Band | Definition | Score contribution |
+|------|-----------|-------------------|
+| `sub-second` | Closed-loop control-grade rescheduling | 1.0 |
+| `seconds` | Reactive replanning on cell controller | 0.9 |
+| `minutes` | **Replans on state change, target horizon ≤ user expectation** | **0.8 (acceptable per user definition)** |
+| `hours` | Shift-level rolling-horizon | 0.4 |
+| `offline` | Batch overnight | 0.1 |
+| `unknown` | Not measured / not reported | 0.0 |
+
+Requires `event_model_present=true` AND `state_source ∈ {IoT, MES, user-simulation, hybrid}` for max score.
+
+### Ranking algorithm (ADR-002)
+
+- **Scoring function:** Linear weighted sum (Deployment 30 / Dynamism rigour 20 / Industrial partner 15 / Reproducibility 15 / Benchmark 10 / Recency 10); each axis normalised to [0,1].
+- **Tie-break:** higher `evidence_provenance`; then more recent `deployment_age_months ≥ 6`; then open-access bonus +0.02 (user-feedback prioritisation).
+- **Partial evidence:** unknown values scored as 0 (penalty, not imputation).
+- **Provisional flag:** `deployment_age_months < 6` → entry marked `provisional=true`, max R-tier capped at R2.
+- **Vendor R1 gate:** R1 requires two independent sources (E1 + E3, or E1 + deployment_witnessed); vendor-self-reported alone never qualifies for R1.
+
+---
+
+## Sprint 0 — Demand-side probe (1 day, before Sprint 1)
+
+1. **researcher** — 1-day end-user-pull probe in the three target verticals (assembly, disassembly, metal coating): hunt for ≥3 demand signals (RFPs/RFIs mentioning ontology + scheduling; end-user conference talks at MESA, ARC Forum, Hannover Messe, CIRP-CMS; Gartner/IDC/ARC analyst notes; r/PLC, r/manufacturing sentiment threads; LinkedIn posts by named MES/APS leads at automotive/aerospace assembly, e-waste/EOL-vehicle disassembly, and coating-line operators). Tag `demand_signal_type ∈ {RFP, talk, analyst, community}`. → _JSON `{signal_count, signals: [...], verdict: strong|weak|absent}`._
+2. **project-leader** — Gate decision: if `demand_signal_type` count <2 across all three verticals, narrow scope to whichever vertical has confirmed pull **before** the 3-sprint commitment.
+
+**Definition of Done:** Demand verdict logged in `documentation/hypotheses.md` against H1; scope confirmed or narrowed to specific verticals.
+
+---
+
+## Sprint 1 — Scope, taxonomy, schema, and pilot validation
+
+**Goal:** Lock charter, schemas, rubrics, ADRs; produce a deduplicated long-list of **≥30 candidates** validated against a 3-entry pilot run, with open-access entries prioritised.
+
+1. **project-leader** — Freeze charter (`agent/adr/ADR-000-survey-charter.md`): hypothesis H1, riskiest assumption, decision rule, rubric weights, exclusion criteria, cost ceiling (≤200 Brave+arXiv calls), branch name, verticals scope (assembly/disassembly/metal coating). Append H1 to `documentation/hypotheses.md`. → _JSON `{charter_path, hypothesis_id, decision_rule}`._
+2. **architect** — Author ADR-001 (taxonomy + `CandidateRecord v1.1` JSON Schema + dedup canonical key + DB migration) and ADR-002 (ranking algorithm). Diagrams (Mermaid only):
+   - `flowchart TD` taxonomy (formalism × paradigm × vertical × dynamism band)
+   - `sequenceDiagram` of agent handoffs across Sprints 1–3
+   - ER diagram for `survey_candidates` ↔ `findings`
+   - Data-flow diagram for evidence URL fetch → archive → re-verify
+   - **Alternatives considered**: keyword search vs snowball-only vs citation-graph traversal (OpenAlex/Semantic Scholar) — document rejected paths.
+   → _JSON `{adr_paths, schema_path, migration_path, diagrams}`._
+3. **researcher (pilot)** — Run schema + scoring against 3 known-good entries (MASON, ADACOR-derivative deployment paper, an OptaPlanner industrial case). Fail-fast if schema is wrong before scaling. → _JSON `{pilot_results, schema_validation, scoring_validation}`._
+4. **researcher** — Execute parallel searches with **≥14 query bundles** (`compact=true`, max 5 results each → ~70 raw hits headroom for ≥30 deduped). **Open-access filter applied first; second pass without filter** (user feedback):
+
+   *Open-access pass (OpenAlex `is_oa=true`, arXiv, CORE, Zenodo, institutional repositories):*
+   - "ontology-based scheduling assembly line"
+   - "ontology disassembly planning manufacturing"
+   - "metal coating line scheduling ontology semantic"
+   - "OWL job-shop dynamic rescheduling"
+   - "MASON ADACOR PROSA industry case"
+   - "PDDL ontology manufacturing deployment"
+   - "AutomationML scheduling solver"
+   - "ISA-95 ontology MES dynamic"
+   - "knowledge graph scheduling discrete manufacturing"
+   - "digital twin ontology rescheduling assembly"
+   - "Asset Administration Shell scheduling AAS"
+   - "ontology rescheduling disturbance event IoT real-time"
+   - "semantic web MES APS integration"
+   - **Disassembly-specific:** "EOL vehicle disassembly scheduling ontology", "WEEE disassembly planning semantic", "remanufacturing scheduling knowledge graph"
+   - **Coating-specific:** "coating line scheduling ontology", "painting line PDDL scheduling", "surface treatment line MES semantic"
+
+   *Conference-source pass (user feedback — conference proceedings prioritised):*
+   - `site:ieeexplore.ieee.org INDIN ontology scheduling`
+   - `site:ieeexplore.ieee.org ETFA ontology scheduling`
+   - `site:ieeexplore.ieee.org CASE ontology scheduling`
+   - `site:cirp.net CMS ontology scheduling`
+   - `site:ifac-papersonline.net ontology scheduling manufacturing` (IFAC-MIM, INCOM)
+
+   *Counter-evidence pass:*
+   - "ontology scheduling abandoned", "semantic MES failure", "PDDL manufacturing pilot discontinued"
+
+   *Language passes:*
+   - `site:fraunhofer.de ontologie scheduling`, `site:dfki.de`, `site:jst.go.jp ontology scheduling manufacturing`
+
+   *Database passes:* Semantic Scholar API, IEEE Xplore (INDIN/ETFA/TII/CASE), ACM DL, CORDIS EU Horizon projects (look for Factories-of-the-Future, ManuFUTURE), NIST MSID, OpenAlex OA, CORE, Scopus where available.
+
+   - **LLM pre-filter:** classify each abstract for `strict_ontology ∈ {true, false, unclear}` AND `vertical ∈ {assembly, disassembly, metal-coating, machining, mixed, other}` before persistence; drop `strict_ontology=false` unless flagged as counter-evidence.
+   - **Snowball:** forward-citation traversal on 5 seminal papers (PROSA, ADACOR, MASON, OWL-S scheduling, ROSPlan), filter citing papers for "industry", "deployment", "pilot", "case study"; tag `source_type=snowball`.
+   - **Snapshot:** `executed_at` ISO-8601 per query.
+   → _JSON `{total_hits, deduped_count, pre_filter_drop, snowball_adds, oa_fraction, db_rows_written}`._
+
+5. **researcher** — Targeted commercial scan: DELMIA, Siemens Opcenter APS, Tecnomatix Plant Simulation, SAP DM, ABB RobotStudio, KUKA.Sim, FlexSim, OptaPlanner, OR-Tools, PTC ThingWorx+Kepware (OPC-UA), Rockwell FactoryTalk Optix (ISA-95), Infor CloudSuite (B2MML), AVEVA MES (AutomationML), **Eclipse BaSyx / AAS (open-source — likely R1 candidate)**. Capture `licensing_model`, `indicative_price_band`, `ttv_weeks`, `switching_cost` per record. Focus on vendors with known assembly/disassembly/coating-line case studies. → _JSON list._
+6. **project-leader** — Issue an **interim stakeholder memo** (`documentation/reports/2026-05-21-interim-survey-memo.md`) after the long-list lands, so scope can be re-cut early if signals are weak.
+
+**Definition of Done:**
+- ADR-000, ADR-001, ADR-002 committed on `docs/ontology-scheduling-survey`.
+- DB migration applied; `survey_candidates` table populated.
+- ≥30 deduped candidates with consistent v1.1 schema; pilot run green.
+- **≥50% of long-list is open-access** (target — user feedback prioritisation).
+- **≥40% of long-list is conference-sourced** (target — user feedback).
+- Demand-side gate (Sprint 0) verdict referenced in charter.
+- Interim memo distributed.
+
+---
+
+## Sprint 2 — Deep evidence extraction, triangulation, and tier classification
+
+**Goal:** Convert the long-list into a scored short-list (~15) with multi-source evidence per R1/R2 entry.
+
+1. **researcher** — Full-text enrichment (`summarize_paper` if live, else WebFetch + manual abstract). **Open-access full texts first, paywalled abstract-only second.** Batch ceiling: 10 papers × 3 batches = 30 enriched records minimum. Extract: formalism, strictness (S1/S2/S3), **schema_data_separation (T-Box/A-Box)**, solver, vertical, **state_source (IoT/MES/user-simulation)**, industrial partner, event model, **rescheduling_latency_band**, dataset, evidence quote + URL, deployment age, licensing, TTV. Archive every URL via `web.archive.org` Save Page Now; store both `url_primary` and `url_archived`. → _JSON array of enriched records, `record_version=2`._
+2. **researcher** — Commercial deep-dive on the Sprint 1 vendor list (incl. Eclipse BaSyx, ThingWorx, FactoryTalk). Flag which expose an ontology/semantic layer publicly vs proprietary. Capture customer-side conference talks or analyst reports to enable two-source R1 corroboration. Hunt specifically for assembly/disassembly/coating-line case studies. → _JSON list 5–10 entries._
+3. **researcher** — **Practitioner triangulation:** structured LinkedIn outreach to 2–3 named deployment leads from candidate R1 entries; short ARC Peer Insights / Gartner Peer Insights / r/PLC scrape for end-user sentiment. Outcome: ≥1 independent signal per candidate R1 entry. → _JSON `{contacts_attempted, signals_obtained}`._
+4. **researcher** — Retraction check on every peer-reviewed candidate via Retraction Watch / CrossRef. Set `retraction_check` field. Drop or flag retracted entries.
+5. **researcher** + **project-leader** — **Inter-rater check:** both agents independently tier the same 5 entries; reconcile any disagreement before bulk scoring. Log Cohen's κ or simple agreement %.
+6. **project-leader** — Apply ADR-002 ranking against enriched records; produce ranked short-list (≥15) with score breakdowns. Enforce vendor R1 gate (two independent sources). Identify `evidence_gaps`. If enrichment <70% complete at Sprint-2 70% point, **cut long-list to 20** rather than ship half-evidenced top-15. Update `documentation/hypotheses.md` with intermediate confidence on H1. → _JSON `{ranked_list, score_breakdown, evidence_gaps, hypothesis_update}`._
+
+**Definition of Done:**
+- Every short-listed entry has ≥1 verifiable + archived evidence URL, a tier with justification, evidence class, strictness level, **schema/data separation flag**, **state-source classification**, and **rescheduling-latency band**.
+- R1 entries each carry ≥2 independent sources; no vendor-self-reported R1. Single-source R1 entries are marked `provisional=true` and routed to the "proceed with caution" rule.
+- Retraction check complete on every peer-reviewed entry.
+- Inter-rater reconciliation logged.
+- Commercial coverage represented (Eclipse BaSyx + ≥4 proprietary vendors).
+- All three verticals (assembly, disassembly, metal coating) represented in the short-list **or** documented as absent gaps.
+- Hypotheses doc updated.
+
+---
+
+## Sprint 3 — Synthesis, ranked report, gap analysis, and commercial deliverables
+
+**Goal:** Ship a decision-grade artefact: ranked report, executive one-pager, buy-vs-build-vs-partner matrix, machine-readable export.
+
+1. **architect** — Comparative analysis: cluster ranked entries by paradigm (CP/OR + ontology, PDDL/HTN + ontology, MAS + ontology, hybrid neuro-symbolic) and by vertical. Diagrams (Mermaid):
+   - `graph TB` capability coverage (dynamism band × scalability × ontology depth × deployment maturity)
+   - `flowchart LR` PRISMA-equivalent selection funnel (with OA / conference breakdown)
+   - Competitive positioning view (build-vs-buy-vs-partner)
+   - Vertical-coverage heat-map (assembly × disassembly × metal-coating × paradigm)
+   → _Analysis section + 4 Mermaid diagrams._
+2. **researcher** — Independent URL re-verification on every R1/R2 entry **before** the go/no-go is written. Refresh archived snapshots if drift detected. → _JSON `{verified, drifted, broken}`._
+3. **documenter** — Assemble `reports/2026-05-14-ontology-dynamic-scheduling-survey.md` with:
+   - Executive summary
+   - Hypothesis H1 (revised definitions) and pre-committed decision rule
+   - Taxonomy diagram
+   - PRISMA selection funnel with OA / conference counts
+   - Ranked table (R1→R5) with score breakdowns and evidence class
+   - **Vertical coverage table** (assembly × disassembly × metal coating)
+   - Per-entry one-pagers for top 10 (problem framing, ontology with schema/data separation, solver, vertical, state source, latency band, deployment tier, citation, license, TTV)
+   - **Buy-vs-build-vs-partner matrix**
+   - **Competitive positioning view** (complement vs competitor if we build)
+   - Gap analysis ("where ontology meets minute-scale dynamic scheduling in real assembly/disassembly/coating factories — and where it doesn't yet"): ≥3 named unsolved problems
+   - Recommendations
+   - Appendix: query strings + `executed_at` snapshots
+   - Export ranked table as `reports/ranked-candidates.csv`.
+4. **documenter** — Produce **separate executive one-pager** `reports/exec-one-pager.md` (≤1 page, no jargon, decision-rule front-and-centre).
+5. **documenter** — Produce **vendor briefing pack** `reports/vendor-briefing-pack.md` with top-5 deployment case studies, costs, integration risk.
+6. **project-leader** — Final review: verify each R1/R2 claim against archived evidence; apply decision rule; write the **go/no-go verdict** as a per-decision file under `documentation/evidence/2026-05-14-ontology-scheduling-go-no-go.md`; update `documentation/business-case.md`; close out H1 in `documentation/hypotheses.md` with final confidence. → _JSON `{review_status, blocking_issues, verdict, hypothesis_status}`._
+7. **documenter** — Update `agent/README.md` index with links to all deliverables.
+
+**Definition of Done:**
+- Markdown report + CSV + exec one-pager + buy/build/partner matrix + vendor briefing pack all committed and linked from `agent/README.md`.
+- Top-10 one-pagers complete with license + TTV + switching cost + state-source + latency band + vertical.
+- Vertical coverage table populated; any vertical with zero R1/R2 explicitly flagged.
+- Gap analysis names ≥3 unsolved problems suitable for follow-up.
+- Go/no-go verdict cites ≥1 R1 (or ≥2 R2) entries by name, applies the pre-committed decision rule, and lives in `documentation/evidence/`.
+- `documentation/hypotheses.md` and `documentation/business-case.md` updated.
+- Reproducibility appendix present (query strings + `executed_at` per query).
+
+---
+
+## Risks & Dependencies
+
+- **Single-R1 fragility:** the user accepts one R1 as sufficient, but a single-source R1 placement is brittle. *Mitigation:* "proceed with caution" decision-rule tier when only one R1 with single-source evidence exists; provisional flag.
+- **Vertical-specific evidence sparsity:** disassembly and metal coating are narrower fields than general scheduling and may yield few hits. *Mitigation:* dedicated query bundles for each vertical; if a vertical is empty, report this as a *finding* (white-space opportunity), not a failure.
+- **Evidence asymmetry:** Commercial tools rarely publish ontology internals; academic tools rarely report deployments. *Mitigation:* `evidence_class` + `evidence_provenance` columns; two-source R1 gate; vendor self-report ceilinged at R2.
+- **Terminology drift on "ontology":** *Mitigation:* upstream LLM pre-filter; S1/S2/S3 strictness with explicit **schema/data separation** requirement for S2+; `strict_ontology=true` requires both.
+- **Paywall on key journals.** *Mitigation:* user-prioritised OA-first sweep; arXiv preprints, author homepages, ResearchGate, Zenodo, CORE; institutional repositories; conference proceedings (which are often free even when journal versions aren't).
+- **Dynamic ≠ real-time:** Some papers claim "dynamic" but only do offline rescheduling. *Mitigation:* explicit `state_source` + `event_model_present` + `rescheduling_latency_band` required for R1/R2; minute-band acceptable per user feedback.
+- **Evidence-link decay:** *Mitigation:* archive every evidence URL via `web.archive.org` at capture; researcher re-verification pass in Sprint 3.
+- **Brave/arXiv rate limits + 200-call cost ceiling.** *Mitigation:* `compact=true`, dedup at point of write, snowball before broad re-querying.
+- **Scope creep into adjacent domains.** *Mitigation:* charter explicit exclusion (process / chemical / logistics / construction out of scope).
+- **Language/geography bias.** *Mitigation:* Fraunhofer/DFKI/JST targeted fetches; flag remaining gaps in report.
+- **Vendor confirmation bias.** *Mitigation:* two-source R1 gate; counter-evidence query bundle.
+- **Demand-side absence:** *Mitigation:* Sprint 0 demand probe gates the 3-sprint commitment.
+- **Null-result outcome:** if every entry lands R3–R5, the report pivots to *"ontology depth and minute-scale dynamism do not yet co-exist in production for assembly/disassembly/coating — recommend X"* rather than ship a thin top-10.
+- **Schedule risk on 3-sprint scope.** *Mitigation:* 70% checkpoint cut-down (long-list 30 → short-list 20); pilot in Sprint 1.
+- **MCP tool availability:** `research-mcp.summarize_paper`, Semantic Scholar API, OpenAlex, CORE access not yet confirmed. *Mitigation:* Sprint 1 verifies; WebFetch fallback documented.
+- **Inter-rater drift:** *Mitigation:* Sprint 2 inter-rater reconciliation on 5 entries.
+- **Hard-constraint conflict on branching:** *Mitigation:* confirm `docs/ontology-scheduling-survey` in the charter.
+
+## Notes
+
+- **Key revisions in v3 (user feedback):**
+  1. Hypothesis success threshold relaxed from ≥2 R1 to **≥1 R1**; "proceed with caution" tier added for single-source R1.
+  2. **"Dynamic"** explicitly bound to **state-driven replanning from IoT/MES or user simulation**, with **minute-scale latency** acceptable (sub-second no longer required for R1).
+  3. **"Ontology"** explicitly requires **schema/data (T-Box/A-Box) separation** — captured as `schema_data_separation` field; needed for S2+.
+  4. **Verticals locked:** assembly, disassembly, metal coating — dedicated query bundles in Sprint 1 step 4.
+  5. **Open-access first, conference papers prioritised** — OA filter applied to first search pass; INDIN/ETFA/CASE/CIRP-CMS/IFAC-MIM/INCOM dedicated site searches; OA bonus +0.02 in tie-break.
+  6. New schema fields: `venue_type`, `open_access`, `oa_url`, `vertical`, `state_source`, `rescheduling_latency_band`, `schema_data_separation`.
+- **Alternatives considered (captured in ADR-001):**
+  - *Snowball-only sampling* — rejected as primary, adopted as complementary track.
+  - *Citation-graph traversal* via OpenAlex/Semantic Scholar — folded in as snowball overlay.
+  - *3-sprint waterfall* (chosen) vs *single-sprint rapid scan* — rejected: cannot support buy/build decision with two-source R1 evidence.
+- **Smallest validating experiment:** Sprint 1 step 3 (3-entry pilot) tests schema + scoring before scaling.
+- **Cost ceiling:** ≤200 Brave+arXiv calls total across all sprints.
+- **Reproducibility:** all query strings + `executed_at` snapshots + ranking weights versioned; future agent can re-run.
+
+## Backlog (future sprints)
+
+- **Sprint 4 — Reference implementation spike** (triggered by "Proceed" decision): pick top R1/R2 candidate with available artefact, reproduce its scheduling example on a 5-machine assembly cell **and** a coating-line toy model, measure rescheduling latency on simulated IoT state changes. (programmer + tester)
+- **Sprint 5 — Ontology gap-map ADR** (triggered by "Pivot to internal build"): draft a minimum viable manufacturing ontology bridging ISA-95 + AutomationML + a PDDL action model, with explicit T-Box/A-Box separation and assembly/disassembly/coating instance data examples. (architect)
+- **Continuous:** Monthly `/research` refresh into `data/research.db`; re-rank if any new R1/R2 entry appears; re-issue exec one-pager quarterly.
+────────────────────────────────────────────────────────────

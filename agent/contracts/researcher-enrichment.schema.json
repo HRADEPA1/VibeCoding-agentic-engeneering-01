@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/researcher-enrichment.schema.json",
+  "title": "researcher enrichment output (Sprint 2 step 1)",
+  "description": "Per-candidate enrichment: TTV, switching cost, retraction check, journal_quality.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"const": "researcher"},
+    "sprint": {"const": 2},
+    "step": {"const": 1},
+    "produced_at": {"type":"string","format":"date-time"},
+    "schema_id": {"const":"researcher-enrichment.v1"},
+    "call_count": {"type":"integer","minimum":0,"maximum":55},
+    "data": {
+      "type":"object",
+      "additionalProperties": false,
+      "required":["enriched_candidates","retraction_alerts"],
+      "properties":{
+        "enriched_candidates":{
+          "type":"array",
+          "items":{
+            "type":"object",
+            "additionalProperties": false,
+            "required":["candidate_id","ttv_weeks","switching_cost","retraction_check","journal_quality","record_version"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "ttv_weeks":{"type":["number","null"],"minimum":0},
+              "switching_cost":{"enum":["low","medium","high"]},
+              "retraction_check":{"enum":["clean","retracted","corrected","not_checked"]},
+              "correction_status":{"type":["string","null"],"maxLength":500},
+              "journal_quality":{"enum":["top-tier","mid-tier","workshop","arxiv-only","vendor-blog","unknown"]},
+              "record_version":{"const": 3}
+            }
+          }
+        },
+        "retraction_alerts":{
+          "type":"array",
+          "items":{
+            "type":"object",
+            "additionalProperties":false,
+            "required":["candidate_id","status","source"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "status":{"enum":["retracted","corrected"]},
+              "source":{"type":"string","format":"uri"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

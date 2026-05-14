@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/researcher-pilot-output.schema.json",
+  "title": "researcher pilot output (Sprint 1 step 5)",
+  "description": "Validates the 5-candidate pilot pass. Verifies tier/evidence ladder is mechanically applicable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"const": "researcher"},
+    "sprint": {"const": 1},
+    "step": {"const": 5},
+    "produced_at": {"type": "string", "format": "date-time"},
+    "schema_id": {"const": "researcher-pilot-output.v1"},
+    "call_count": {"type": "integer", "minimum": 0, "maximum": 55},
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pilot_candidates","tool_failures","tier_assignment_notes","ready_for_longlist"],
+      "properties": {
+        "pilot_candidates": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": { "$ref": "candidate-record.v1.1.schema.json" }
+        },
+        "tool_failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool","query","status","fallback_taken"],
+            "properties": {
+              "tool": {"type":"string"},
+              "query": {"type":"string","maxLength":500},
+              "status": {"type":"string"},
+              "fallback_taken": {"type":"string"}
+            }
+          }
+        },
+        "tier_assignment_notes": {
+          "type": "array",
+          "items": {
+            "type":"object",
+            "additionalProperties": false,
+            "required":["candidate_id","assigned_tier","rationale"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "assigned_tier":{"enum":["S1","S2","S3"]},
+              "rationale":{"type":"string","maxLength":1000}
+            }
+          }
+        },
+        "ready_for_longlist": {"type":"boolean"}
+      }
+    }
+  }
+}

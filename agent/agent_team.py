@@ -52,6 +52,8 @@ from typing import Any
 # the OAuth session that Claude Code manages internally.
 os.environ.pop("ANTHROPIC_API_KEY", None)
 
+import json as _json
+
 import anyio
 from claude_agent_sdk import (
     AssistantMessage,
@@ -699,6 +701,39 @@ class RunResult:
     history:       str       = ""
 
 
+def _extract_json(text: str) -> dict[str, Any] | None:
+    """Extract the first JSON object from *text*.
+
+    Handles responses wrapped in ```json … ``` fences as well as bare JSON.
+    Returns None if no valid JSON object is found.
+    """
+    # Strip fenced code block if present
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    if fenced:
+        candidate = fenced.group(1)
+    else:
+        # Find the outermost { … } in the text
+        start = text.find("{")
+        if start == -1:
+            return None
+        depth, end = 0, -1
+        for i, ch in enumerate(text[start:], start):
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = i
+                    break
+        if end == -1:
+            return None
+        candidate = text[start : end + 1]
+    try:
+        return _json.loads(candidate)
+    except _json.JSONDecodeError:
+        return None
+
+
 async def run_supervisor(
     agents:  dict[str, AgentDef],
     task:    str,
@@ -721,11 +756,13 @@ async def run_supervisor(
     _log(f"[supervisor] task: {task[:100]}…", colour="blue")
 
     # Build options once — identical system_prompt across turns enables API-side prompt caching.
+    # output_format / json_schema is intentionally omitted: older CLI versions raise
+    # "error result: success" when json_schema is requested.  We ask the model to return
+    # JSON in the system prompt and extract it from the text response instead.
     options = ClaudeAgentOptions(
         system_prompt = _SUPERVISOR_SYSTEM.format(roster=roster, workflow_rules=workflow_rules),
         allowed_tools = [],
         model         = SUPERVISOR_MODEL,
-        output_format = {"type": "json_schema", "schema": _SUPERVISOR_SCHEMA},
     )
 
     for turn in range(1, MAX_SUPERVISOR_TURNS + 1):
@@ -734,18 +771,26 @@ async def run_supervisor(
         prompt = (
             f"{history}\n\n"
             f"Available agents: {agent_names}\n\n"
-            "Decide your next step: delegate to a subagent or finish with the final answer."
+            "Decide your next step: delegate to a subagent or finish with the final answer.\n"
+            "Respond with ONLY a JSON object matching this schema — no other text:\n"
+            '{"action": "delegate"|"finish", '
+            '"delegate_to": "<agent name>", "task": "<full task>", '
+            '"answer": "<final answer>", "summary": "<process summary>"}'
         )
 
+        text_parts: list[str] = []
         structured: dict[str, Any] | None = None
         while True:
             try:
                 async for msg in query(prompt=prompt, options=options):
                     if isinstance(msg, AssistantMessage):
                         for block in msg.content:
-                            if isinstance(block, TextBlock) and verbose:
-                                _log(f"[supervisor] {block.text[:200]}", colour="dim")
+                            if isinstance(block, TextBlock):
+                                text_parts.append(block.text)
+                                if verbose:
+                                    _log(f"[supervisor] {block.text[:200]}", colour="dim")
                     elif isinstance(msg, ResultMessage):
+                        # Prefer structured_output if the CLI populated it
                         if msg.structured_output:
                             structured = msg.structured_output
                 break
@@ -753,9 +798,15 @@ async def run_supervisor(
                 if _is_usage_limit_error(exc):
                     if not _prompt_on_usage_limit(exc):
                         raise
+                    text_parts.clear()
                     _log("[supervisor] retrying after usage limit…", colour="yellow")
                 else:
                     raise
+
+        # Fall back to parsing JSON from the text response
+        if structured is None:
+            full_text = "\n".join(text_parts)
+            structured = _extract_json(full_text)
 
         if structured is None:
             _log("[supervisor] warning: no structured output received", colour="yellow")

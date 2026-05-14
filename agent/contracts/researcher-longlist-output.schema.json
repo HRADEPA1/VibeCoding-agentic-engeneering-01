@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/researcher-longlist-output.schema.json",
+  "title": "researcher long-list output (Sprint 1 step 6)",
+  "description": "Validates the long-list (target ~60-90 candidates).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"const": "researcher"},
+    "sprint": {"const": 1},
+    "step": {"const": 6},
+    "produced_at": {"type":"string","format":"date-time"},
+    "schema_id": {"const": "researcher-longlist-output.v1"},
+    "call_count": {"type":"integer","minimum":0,"maximum":55},
+    "data": {
+      "type":"object",
+      "additionalProperties": false,
+      "required": ["candidates","tier_distribution","whitespace_findings","dedup_collisions","provenance_summary"],
+      "properties": {
+        "candidates": {
+          "type":"array",
+          "minItems": 30,
+          "maxItems": 120,
+          "items": { "$ref": "candidate-record.v1.1.schema.json" }
+        },
+        "tier_distribution": {
+          "type":"object",
+          "additionalProperties": false,
+          "required":["S1","S2","S3"],
+          "properties":{
+            "S1":{"type":"integer","minimum":0},
+            "S2":{"type":"integer","minimum":0},
+            "S3":{"type":"integer","minimum":0}
+          }
+        },
+        "whitespace_findings": {
+          "type":"array",
+          "description": "Disassembly / metal_coating notes — out of scope per Sprint 0, captured for future surveys.",
+          "items": {
+            "type":"object",
+            "additionalProperties": false,
+            "required":["vertical","note","source_url"],
+            "properties":{
+              "vertical":{"enum":["disassembly","metal_coating","other"]},
+              "note":{"type":"string","maxLength":1000},
+              "source_url":{"type":"string","format":"uri"}
+            }
+          }
+        },
+        "dedup_collisions": {
+          "type":"array",
+          "items": {
+            "type":"object",
+            "additionalProperties": false,
+            "required":["dedup_key","collided_candidates","resolution"],
+            "properties":{
+              "dedup_key":{"type":"string"},
+              "collided_candidates":{"type":"array","items":{"type":"string","format":"uuid"},"minItems":2},
+              "resolution":{"enum":["upserted_keep_higher_record_version","manual_review_pending"]}
+            }
+          }
+        },
+        "provenance_summary": {
+          "type":"object",
+          "additionalProperties": false,
+          "required":["openalex_calls","semantic_scholar_calls","arxiv_calls","webfetch_calls","wayback_saves"],
+          "properties":{
+            "openalex_calls":{"type":"integer","minimum":0},
+            "semantic_scholar_calls":{"type":"integer","minimum":0},
+            "arxiv_calls":{"type":"integer","minimum":0},
+            "webfetch_calls":{"type":"integer","minimum":0},
+            "wayback_saves":{"type":"integer","minimum":0}
+          }
+        }
+      }
+    }
+  }
+}

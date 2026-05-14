@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibecoding.local/agent/contracts/researcher-vendor-scan.schema.json",
+  "title": "researcher vendor scan (Sprint 1 step 7)",
+  "description": "Vendor-side scan output (white papers, case studies, named OEM partners).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent","sprint","step","produced_at","schema_id","call_count","data"],
+  "properties": {
+    "agent": {"const": "researcher"},
+    "sprint": {"const": 1},
+    "step": {"const": 7},
+    "produced_at": {"type":"string","format":"date-time"},
+    "schema_id": {"const":"researcher-vendor-scan.v1"},
+    "call_count": {"type":"integer","minimum":0,"maximum":55},
+    "data": {
+      "type":"object",
+      "additionalProperties": false,
+      "required":["vendor_candidates","r1_gate_failures","price_band_inferences"],
+      "properties":{
+        "vendor_candidates":{
+          "type":"array",
+          "items": { "$ref": "candidate-record.v1.1.schema.json" }
+        },
+        "r1_gate_failures":{
+          "type":"array",
+          "description":"Vendors whose deployment claim has only one source — flagged provisional, downgraded to R2.",
+          "items":{
+            "type":"object",
+            "additionalProperties":false,
+            "required":["candidate_id","sole_source_url","downgraded_to","provisional"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "sole_source_url":{"type":"string","format":"uri"},
+              "downgraded_to":{"const":"R2"},
+              "provisional":{"const":true}
+            }
+          }
+        },
+        "price_band_inferences":{
+          "type":"array",
+          "items":{
+            "type":"object",
+            "additionalProperties":false,
+            "required":["candidate_id","inferred_band","basis"],
+            "properties":{
+              "candidate_id":{"type":"string","format":"uuid"},
+              "inferred_band":{"enum":["free","<10k€","10-100k€","100k-1M€",">1M€","unknown"]},
+              "basis":{"type":"string","maxLength":500}
+            }
+          }
+        }
+      }
+    }
+  }
+}
