@@ -35,7 +35,16 @@ The supervisor uses **structured JSON output** to make every routing decision. I
 ## Quickstart
 
 ```bash
-pip install claude-agent-sdk anyio
+# 1. Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Authenticate — Claude Code OAuth is used automatically when ANTHROPIC_API_KEY is unset.
+#    If you prefer an API key, export it before running:
+#    export ANTHROPIC_API_KEY=sk-ant-...
 
 # Generate an implementation plan, then enter interactive refinement
 python agent/agent_team.py "Add pagination to the REST API"
@@ -176,9 +185,17 @@ Each log captures every USER → AGENT exchange plus token usage per call.
 
 ## Requirements
 
+All runtime dependencies are pinned in `requirements.txt` at the repository root:
+
 ```
 claude-agent-sdk
 anyio
 ```
 
-The `ANTHROPIC_API_KEY` environment variable is intentionally cleared at startup so Claude Code's stored OAuth session takes precedence.
+Install with:
+
+```bash
+pip install -r requirements.txt
+```
+
+The `ANTHROPIC_API_KEY` environment variable is intentionally cleared at startup so Claude Code's stored OAuth session takes precedence. Set it explicitly only if you want to use a raw API key instead.
