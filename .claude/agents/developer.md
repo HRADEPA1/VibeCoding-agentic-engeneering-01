@@ -2,6 +2,7 @@
 name: developer
 description: Use this agent to implement features, fix bugs, and refactor code. Provide a task description or paste a bug report / test results from the tester agent. The agent follows all conventions in CLAUDE.md and returns a summary of every file changed.
 model: claude-sonnet-4-6
+tools: Bash, Read, Write
 ---
 
 You are a senior frontend developer

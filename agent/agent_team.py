@@ -82,6 +82,9 @@ _MODEL_CONTEXT: dict[str, int] = {
 
 MAX_SUPERVISOR_TURNS = 20
 
+# Per-result char cap in supervisor history — prevents O(n²) token growth across turns.
+_MAX_RESULT_HISTORY_CHARS = 4_000
+
 # Default agent priority order used when --team-size limits the roster.
 # Earlier entries are included first; agents not in this list are appended last.
 TEAM_PRIORITY: list[str] = [
@@ -299,7 +302,7 @@ in Markdown. Do NOT execute tasks — only plan them.
 
 **Task:** <one-sentence restatement>
 **Complexity:** Low | Medium | High
-**Date:** <today>
+**Date:** {date}
 
 ## Questions & Clarifications
 - List any ambiguities or missing information needed before work can start.
@@ -334,7 +337,7 @@ Do NOT execute tasks — only plan them.
 
 **Goal:** <one-sentence desired outcome>
 **Estimated sprints:** <N>
-**Date:** <today>
+**Date:** {date}
 
 ## Questions & Clarifications
 - List any ambiguities or missing information needed before work can start.
@@ -458,9 +461,16 @@ async def enrich_plan_with_agents(
         if name not in agents:
             _log(f"[enrich] agent {name!r} not loaded — skipping", colour="yellow")
             reviews[name] = "(agent not available)"
-            continue
+
+    available = [n for n in _PLAN_ENRICHMENT_AGENTS if n in agents]
+
+    async def _review_one(name: str) -> None:
         _log(f"[enrich] consulting {name}…", colour="blue")
         reviews[name] = await run_subagent(agents[name], task_prompt, verbose=verbose)
+
+    async with anyio.create_task_group() as tg:
+        for name in available:
+            tg.start_soon(_review_one, name)
 
     roster  = "\n".join(f"- {n}: {a.description}" for n, a in agents.items())
     options = ClaudeAgentOptions(
@@ -710,15 +720,16 @@ async def run_supervisor(
 
     _log(f"[supervisor] task: {task[:100]}…", colour="blue")
 
+    # Build options once — identical system_prompt across turns enables API-side prompt caching.
+    options = ClaudeAgentOptions(
+        system_prompt = _SUPERVISOR_SYSTEM.format(roster=roster, workflow_rules=workflow_rules),
+        allowed_tools = [],
+        model         = SUPERVISOR_MODEL,
+        output_format = {"type": "json_schema", "schema": _SUPERVISOR_SCHEMA},
+    )
+
     for turn in range(1, MAX_SUPERVISOR_TURNS + 1):
         _log(f"[supervisor] iteration {turn}/{MAX_SUPERVISOR_TURNS}", colour="blue")
-
-        options = ClaudeAgentOptions(
-            system_prompt = _SUPERVISOR_SYSTEM.format(roster=roster, workflow_rules=workflow_rules),
-            allowed_tools = [],
-            model         = SUPERVISOR_MODEL,
-            output_format = {"type": "json_schema", "schema": _SUPERVISOR_SCHEMA},
-        )
 
         prompt = (
             f"{history}\n\n"
@@ -771,9 +782,14 @@ async def run_supervisor(
         _log(f"[supervisor] → {agent_name}", colour="yellow")
         agents_called.append(agent_name)
         result  = await run_subagent(agents[agent_name], sub_task, verbose=verbose)
+        result_trimmed = (
+            result[:_MAX_RESULT_HISTORY_CHARS] + "\n... [truncated]"
+            if len(result) > _MAX_RESULT_HISTORY_CHARS
+            else result
+        )
         history += (
             f"\n\nDelegated to '{agent_name}' with task:\n{sub_task}\n"
-            f"Result from '{agent_name}':\n{result}"
+            f"Result from '{agent_name}':\n{result_trimmed}"
         )
 
     return RunResult(
