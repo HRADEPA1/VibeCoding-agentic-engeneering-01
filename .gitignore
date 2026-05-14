@@ -1,0 +1,37 @@
+# macOS
+.DS_Store
+.claude/.DS_Store
+agent/.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+.env.local
+.env.*.local
+
+# Runtime data
+data/
+!data/.gitkeep
+
+# Agent generated files
+agent/logs/
+!agent/logs/.gitkeep
+agent/plans/
+!agent/plans/.gitkeep
+
+# Claude Code logs (runtime, not source)
+.claude/logs/
+!.claude/logs/.gitkeep
+
+# Node / MCP servers
+node_modules/
+mcp-servers/*/node_modules/
+
+# Editor
+.idea/
+*.swp
+*.swo
